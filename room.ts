@@ -1,17 +1,16 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { paint, rand, wood, quotation, floor, rug } from './art'
+import { paint, rand, wood, quotation, floor, rug, cataloguePreview } from './art'
 import { bakeContacts } from './occlusion'
 import { skyline } from './skyline'
-import { books, color } from './library'
 export const bayX = (bay: number) => -1.67 + bay * 1.29
 export const rowY = (row: number) => 2.126 - 0.51 * row
 export const shelfZ = -1.61
 export const binX = 3.05,
   binZ = -0.31
 type Mat = string | T.Material
-export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean, invalidate: () => void) {
+export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolean, invalidate: () => void) {
   const staticGroup = new T.Group()
   scene.add(staticGroup)
   const materials = new Map<string, T.Material>(),
@@ -125,9 +124,18 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
   const wall = '#a7b79e',
     rail = '#5e7e6c',
     trim = '#eee0bc'
-  const planks = paint(2048,2048,floor).map
-  const ground = cube(staticGroup, new T.MeshStandardMaterial({map:planks,bumpMap:planks,bumpScale:.006,roughness:.63}), 0, -.055,1.9,8,.11,8.3)
-  ground.castShadow=false
+  const planks = paint(2048, 2048, floor).map
+  const ground = cube(
+    staticGroup,
+    new T.MeshStandardMaterial({ map: planks, bumpMap: planks, bumpScale: 0.006, roughness: 0.63 }),
+    0,
+    -0.055,
+    1.9,
+    8,
+    0.11,
+    8.3,
+  )
+  ground.castShadow = false
   for (let i = 0; i < 4; i++) {
     const side = group(
       staticGroup,
@@ -137,15 +145,16 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
       [0, Math.PI / 2, -Math.PI / 2, Math.PI][i],
     )
     // Leave real openings in the shadow casters at both windows.
-    if (i<2) {
-      const center = i===0 ? -3.21 : 2.02
-      const half = i===0 ? .675 : 1.44
-      const left=center-half, right=center+half
-      cube(side,wall,(left-4.1)/2,2.12,-.06,left+4.1,4.3,.12)
-      cube(side,wall,(right+4.1)/2,2.12,-.06,4.1-right,4.3,.12)
-      cube(side,wall,center,.4,-.06,2*half,.82,.12)
-      cube(side,wall,center,3.71,-.06,2*half,1.12,.12)
-    } else cube(side,wall,0,2.12,-.06,8.2,4.3,.12)
+    if (i < 2) {
+      const center = i === 0 ? -3.21 : 2.02
+      const half = i === 0 ? 0.675 : 1.44
+      const left = center - half,
+        right = center + half
+      cube(side, wall, (left - 4.1) / 2, 2.12, -0.06, left + 4.1, 4.3, 0.12)
+      cube(side, wall, (right + 4.1) / 2, 2.12, -0.06, 4.1 - right, 4.3, 0.12)
+      cube(side, wall, center, 0.4, -0.06, 2 * half, 0.82, 0.12)
+      cube(side, wall, center, 3.71, -0.06, 2 * half, 1.12, 0.12)
+    } else cube(side, wall, 0, 2.12, -0.06, 8.2, 4.3, 0.12)
     cube(side, rail, 0, 0.414, 0.01, 8.2, 0.83, 0.055)
     for (let j = -4; j <= 4; j += 0.46) cube(side, '#678775', j, 0.43, 0.047, 0.035, 0.73, 0.028)
     for (const [y, h, d] of [
@@ -260,7 +269,7 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
     const tall = s > 0.8,
       random = rand(count)
     p.scale.setScalar(s)
-    if(s<.34) shade(p, 0, 0, 0.95, 0.84, 0.004)
+    if (s < 0.34) shade(p, 0, 0, 0.95, 0.84, 0.004)
     cyl(p, '#934427', 0, 0.026, 0, 0.256, 0.238, 0.052)
     cyl(p, '#b85d39', 0, 0.25, 0, 0.287, 0.192, 0.415)
     cyl(p, '#d67b4e', 0, 0.457, 0, 0.302, 0.299, 0.073)
@@ -527,12 +536,12 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
   }
   for (let i of [-1, 1]) pole(clock, brass, [i * 0.173, -0.31, 0], [i * 0.11, -0.18, 0], 0.023)
   // Lounge chair and cushion
-  const chair = group(staticGroup, -2.42, 0, .52, .37)
+  const chair = group(staticGroup, -2.42, 0, 0.52, 0.37)
   for (const i of [-1, 1])
     for (const k of [-1, 1])
       pole(chair, dark, [i * 0.58, 0, k * 0.47], [i * 0.51, 0.39, k * 0.4], 0.045, 0.071)
-  const fabric = new T.MeshStandardMaterial({color:'#b9572c',roughness:.76})
-  const light = new T.MeshStandardMaterial({color:'#dd7841',roughness:.61})
+  const fabric = new T.MeshStandardMaterial({ color: '#b9572c', roughness: 0.76 })
+  const light = new T.MeshStandardMaterial({ color: '#dd7841', roughness: 0.61 })
   cube(chair, fabric, 0, 0.398, 0, 1.41, 0.31, 1.12, 0.13)
   cube(chair, light, 0, 0.606, 0.09, 1.13, 0.253, 1.04, 0.118)
   cube(chair, fabric, 0, 0.967, -0.459, 1.39, 1.19, 0.36, 0.17).rotation.x = -0.18
@@ -543,7 +552,7 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
     for (const y of [1.06, 1.33])
       ball(chair, fabric, i * 0.23, y, -0.128 - (y - 1.06) * 0.19, 0.033, 0.033, 0.018)
   }
-  const pillow = group(chair, -0.15, 1.008, 0.036, -0.1)
+  const pillow = group(chair, -0.15, 0.983, 0.042, -0.1)
   pillow.rotation.z = 0.12
   pillow.rotation.x = -0.37
   const linen = paint(512, 512, (c) => {
@@ -581,8 +590,8 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
     mesh(chair, new T.TubeGeometry(seam, 80, 0.007, 6, true), '#f2a460', 0, 0.61, 0.09).rotation.x =
       Math.PI / 2
   }
-  const table = group(staticGroup, -.96, 0, .49)
-  const tableTop=cyl(table, honey.clone(), 0, 0.668, 0, 0.406, 0.406, 0.071,64)
+  const table = group(staticGroup, -0.96, 0, 0.49)
+  const tableTop = cyl(table, honey.clone(), 0, 0.668, 0, 0.406, 0.406, 0.071, 64)
   cyl(table, walnut, 0, 0.613, 0, 0.356, 0.356, 0.046)
   for (let a = 0; a < 6; a += 2.0944)
     pole(
@@ -636,10 +645,10 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
   ball(lamp, brass, 0, 2.17, 0, 0.042, 0.057, 0.042)
   // Writing desk
   const desk = group(staticGroup, 2.689, 0, -1.332, -0.092)
-  const deskTop=cube(desk, honey.clone(), 0, 0.917, 0, 2.18, 0.108, 1.02, 0.027)
+  const deskTop = cube(desk, honey.clone(), 0, 0.917, 0, 2.18, 0.108, 1.02, 0.027)
   cube(desk, edge, 0, 0.944, 0.499, 2.162, 0.035, 0.024)
   for (let i of [-1, 1]) pole(desk, walnut, [-0.958, 0, i * 0.384], [-0.903, 0.9, i * 0.378], 0.053, 0.065)
-  cube(desk,dark,.707,.043,0,.54,.086,.795,.011)
+  cube(desk, dark, 0.707, 0.043, 0, 0.54, 0.086, 0.795, 0.011)
   cube(desk, walnut, 0.707, 0.479, 0, 0.608, 0.789, 0.868, 0.023)
   for (let j = 0; j < 3; j++) {
     cube(desk, honey, 0.709, 0.23 + 0.251 * j, 0.449, 0.572, 0.232, 0.044, 0.013)
@@ -657,55 +666,7 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
   cube(monitor, '#f6f8fb', 0, 0.042, 0.019, 1.055, 0.599, 0.009, 0.004)
   cube(monitor, '#8aa8c2', 0, -0.298, 0.022, 1.053, 0.09, 0.008, 0.003)
   ball(monitor, '#151c26', 0, 0.329, 0.026, 0.006, 0.006, 0.003)
-  const display = paint(
-    1024,
-    576,
-    (c) => {
-      const grad = c.createLinearGradient(0, 0, 1024, 576)
-      grad.addColorStop(0, '#224cb8')
-      grad.addColorStop(0.5, '#9fb7fc')
-      grad.addColorStop(1, '#e089b5')
-      c.fillStyle = grad
-      c.fillRect(0, 0, 1024, 576)
-      c.fillStyle = '#f8f9ff'
-      c.beginPath()
-      c.roundRect(37, 26, 950, 514, 25)
-      c.fill()
-      ;['#ff6258', '#ffbc32', '#28c840'].forEach((col, i) => {
-        c.fillStyle = col
-        c.beginPath()
-        c.arc(77 + 29 * i, 60, 9, 0, 7)
-        c.fill()
-      })
-      c.fillStyle = '#162036'
-      c.font = 'bold 49px Arial'
-      c.fillText('Catalogue', 75, 145)
-      c.fillStyle = '#647189'
-      c.font = '27px Arial'
-      c.fillText(books.length + ' books', 814, 142)
-      books.slice(0, 5).forEach((b, i) => {
-        const x = 76 + i * 179
-        c.fillStyle = color(b)
-        c.fillRect(x, 187, 154, 226)
-        c.fillStyle = '#141d30'
-        c.font = 'bold 19px Arial'
-        c.fillText(b.title, x, 453, 157)
-        c.fillStyle = '#69728a'
-        c.font = '17px Arial'
-        c.fillText(b.author, x, 481, 154)
-        if (b.cover) {
-          const image = new Image()
-          image.onload = () => {
-            c.drawImage(image, x, 187, 154, 226)
-            display.map!.needsUpdate = true
-            invalidate()
-          }
-          image.src = b.cover
-        }
-      })
-    },
-    false,
-  )
+  const { display, redraw } = cataloguePreview(renderer.domElement, invalidate)
   const screen = plane(monitor, display, 0, 0.041, 0.026, 1.015, 0.565) as T.Mesh<T.PlaneGeometry>
 
   // Key caps share a single texture and draw call. Dimensions are in key pitches.
@@ -807,6 +768,12 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
       0,
     ).rotation.x = Math.PI / 2
   cyl(bin, dark, 0, 0.016, 0, 0.18, 0.18, 0.032)
+  // A wide flush mount lights the aisle and gives furniture a common shadow direction.
+  const ceiling = group(staticGroup, -1.87, 3.55, -0.44)
+  cyl(ceiling, brass, 0, -0.039, 0, 0.405, 0.417, 0.078, 64)
+  cyl(ceiling, ivory, 0, -0.092, 0, 0.416, 0.398, 0.031, 64)
+  const diffuser = new T.MeshBasicMaterial({ color: 0xfff2dc })
+  ball(ceiling, diffuser, 0, -0.11, 0, 0.395, 0.058, 0.395)
   const actions: Record<string, T.Group> = { chair, pc, lamp, banker, bin, table, clock }
   // Batch non-interactive meshes by material to keep the room cheap to draw.
   for (const o of Object.values(actions)) scene.attach(o)
@@ -814,7 +781,7 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
   const merged: T.Mesh[] = []
   const batches = new Map<T.Material, T.BufferGeometry[]>()
   staticGroup.traverse((o) => {
-    if (!(o instanceof T.Mesh) || !o.castShadow || !o.receiveShadow || o===deskTop) return
+    if (!(o instanceof T.Mesh) || !o.castShadow || !o.receiveShadow || o === deskTop) return
     const m = o.material
     const list = batches.get(m) || []
     list.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld))
@@ -828,73 +795,87 @@ export function room(scene: T.Scene, renderer:T.WebGLRenderer, lowPower:boolean,
     list.forEach((g) => g.dispose())
   }
   const contacts = [
-    bakeContacts(renderer,scene,[ground,carpet],lowPower?768:1024,1.25),
-    bakeContacts(renderer,scene,[deskTop],512,.26),
-    bakeContacts(renderer,scene,[tableTop],256,.16)
+    bakeContacts(renderer, scene, [ground, carpet], lowPower ? 768 : 1024, 1.25),
+    bakeContacts(renderer, scene, [deskTop], 512, 0.26),
+    bakeContacts(renderer, scene, [tableTop], 256, 0.16),
   ]
   // Diffuse interior bounce plus direct light entering from the left window.
-  const hemi=new T.HemisphereLight(0xfff6e7,0xffd1b3)
-  const bounce=new T.DirectionalLight(0xffeed8)
-  bounce.position.set(-.9,1.4,3)
-  const sun=new T.DirectionalLight(0xffebc8)
-  sun.position.set(-6,3.54,1.15)
-  sun.target.position.set(0,1,.6)
-  sun.castShadow=true
-  sun.shadow.mapSize.setScalar(lowPower ? 1024:2048)
-  sun.shadow.normalBias=.004
-  sun.shadow.bias=-.00013
-  sun.shadow.radius=lowPower ? 1.4:2.5
-  Object.assign(sun.shadow.camera,{left:-4.9,right:4.9,top:4.25,bottom:-4.25,near:.25,far:15})
+  const hemi = new T.HemisphereLight(0xfff6e7, 0xffd1b3)
+  const bounce = new T.DirectionalLight(0xffeed8)
+  bounce.position.set(-0.9, 1.4, 3)
+  const sun = new T.DirectionalLight(0xffebc8)
+  sun.position.set(-6, 3.54, 1.15)
+  sun.target.position.set(0, 1, 0.6)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(lowPower ? 1024 : 2048)
+  sun.shadow.normalBias = 0.004
+  sun.shadow.bias = -0.00013
+  sun.shadow.radius = lowPower ? 1.4 : 2.5
+  Object.assign(sun.shadow.camera, { left: -4.9, right: 4.9, top: 4.25, bottom: -4.25, near: 0.25, far: 15 })
   sun.shadow.camera.updateProjectionMatrix()
 
-  function lampBeam(fixture:T.Group, color:number, distance:number, angle:number, size:number) {
-    const source=new T.SpotLight(color,0,distance,angle,.72)
-    fixture.add(source,source.target)
-    source.castShadow=true
+  function lampBeam(fixture: T.Group, color: number, distance: number, angle: number, size: number) {
+    const source = new T.SpotLight(color, 0, distance, angle, 0.72)
+    fixture.add(source, source.target)
+    source.castShadow = true
     source.shadow.mapSize.setScalar(size)
-    source.shadow.camera.near=.05
-    source.shadow.normalBias=.0018
-    source.shadow.bias=-.00012
-    source.shadow.radius=2
+    source.shadow.camera.near = 0.05
+    source.shadow.normalBias = 0.0018
+    source.shadow.bias = -0.00012
+    source.shadow.radius = 2
     return source
   }
-  const readingLight=lampBeam(lamp,0xffbe70,5.5,1.16,lowPower?512:1024)
-  readingLight.position.set(0,1.78,0)
-  readingLight.target.position.set(.56,0,.84)
-  const shadeGlow=new T.PointLight(0xffb562,0,2.4)
-  shadeGlow.position.set(0,1.96,0)
+  const overhead = lampBeam(ceiling, 0xfff3da, 9, 1.19, lowPower ? 1024 : 2048)
+  overhead.position.set(0, -0.175, 0)
+  overhead.target.position.set(1.55, -3, 0.53)
+  overhead.penumbra = 0.58
+  overhead.shadow.camera.near = 0.2
+  overhead.shadow.radius = lowPower ? 2.7 : 4.8
+  overhead.shadow.bias = -0.00018
+  overhead.shadow.normalBias = 0.006
+  const readingLight = lampBeam(lamp, 0xffbe70, 5.5, 1.16, lowPower ? 512 : 1024)
+  readingLight.position.set(0.052, 1.72, 0.053)
+  readingLight.target.position.set(0.56, 0, 0.84)
+  const shadeGlow = new T.PointLight(0xffb562, 0, 2.4)
+  shadeGlow.position.set(0, 1.96, 0)
   lamp.add(shadeGlow)
-  const taskLight=lampBeam(banker,0xffdc9e,2.1,1.28,512)
-  taskLight.position.set(0,.468,.08)
-  taskLight.target.position.set(.18,0,.24)
-  // Only fixed objects can enter the short beam above the desktop.
-  taskLight.shadow.autoUpdate=false
-  taskLight.shadow.needsUpdate=true
-  scene.add(hemi,bounce,sun,sun.target)
+  const taskLight = lampBeam(banker, 0xffdc9e, 2.1, 1.28, 512)
+  taskLight.position.set(0, 0.468, 0.08)
+  taskLight.target.position.set(0.18, 0, 0.24)
+  // Neither short lamp beam reaches the moving game or books.
+  for (const source of [taskLight, readingLight]) {
+    source.shadow.autoUpdate = false
+    source.shadow.needsUpdate = true
+  }
+  scene.add(hemi, bounce, sun, sun.target)
   return {
     actions,
     updateClock,
     ornaments,
     screen,
-    dispose(){
-      contacts.forEach(map=>map.dispose())
-      for(const source of [sun,readingLight,taskLight]) source.shadow.dispose()
+    redraw,
+    dispose() {
+      contacts.forEach((map) => map.dispose())
+      for (const source of [sun, overhead, readingLight, taskLight]) source.shadow.dispose()
     },
-    light(n:number) {
-      hemi.intensity = 1.93 - 1.11 * n
-      hemi.color.set(0xfff9eb).lerp(new T.Color(0x9eb7f6),n)
-      hemi.groundColor.set(0xffd4ad).lerp(new T.Color(0xbb9384),n)
-      bounce.intensity=1.04-.52*n
-      bounce.color.set(0xfff4e6).lerp(new T.Color(0xffd2a1),n)
-      sun.intensity=3.8-3.15*n
-      sun.color.set(0xffe3b5).lerp(new T.Color(0x93baff),n)
+    light(n: number) {
+      hemi.intensity = 1.44 - 0.95 * n
+      overhead.intensity = 19.5 - 6.8 * n
+      overhead.color.set(0xfff8ed).lerp(new T.Color(0xffddbc), n)
+      diffuser.color.copy(overhead.color)
+      hemi.color.set(0xfff9eb).lerp(new T.Color(0x94aeff), n)
+      hemi.groundColor.set(0xffd4ad).lerp(new T.Color(0x8c83a5), n)
+      bounce.intensity = 0.91 - 0.55 * n
+      bounce.color.set(0xfff4e6).lerp(new T.Color(0xbccfff), n)
+      sun.intensity = 3.48 - 2.26 * n
+      sun.color.set(0xffe3b5).lerp(new T.Color(0x86adff), n)
       sky.uniforms.blend.value = n
-      shadeMat.emissiveIntensity = 0.18 + n * 1.3
+      shadeMat.emissiveIntensity = 0.08 + n * 0.86
       shelfGlow.opacity = 0.08 + 0.52 * n
       led.color.set(0xffeac3).lerp(new T.Color(0xffb67b), n)
       glass.emissiveIntensity = 0.04 + 0.37 * n
       readingLight.intensity = 5.4 * n
-      shadeGlow.intensity = .42 * n
+      shadeGlow.intensity = 0.76 * n
       taskLight.intensity = 1.05 * n
     },
   }

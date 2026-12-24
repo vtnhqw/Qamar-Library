@@ -1,6 +1,6 @@
 # Qalam Library
 
-A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The only image files the app needs are the front and back covers in [public/covers](./public/covers). The room, keyboard, plants, clock, prints and skyline are drawn in code.
+A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The book photos are in [public/covers](./public/covers). The [Qalam mark](./public/qalam.svg) is used in the header and browser tab. The room, keyboard, plants, clock, prints and skyline are drawn in code.
 
 ## Run on Windows
 
@@ -38,19 +38,21 @@ Edit [books.json](./books.json). Each physical copy needs its own permanent stri
 
 Orbit with a drag. Zoom with the wheel, pinch or +/- controls. Click a book to inspect it and drag to rotate. On a narrow screen tap the row first, then the book. Shelves lets you jump to a topic and pan across its books. Use Esc to step back.
 
+Qalam follows your device appearance by default. The sun or moon button and the lamps switch the whole app until the next device theme change or reload. Enable reduced motion on your device to skip camera moves and interface transitions.
+
 Click the iMac to approach the screen. Switch between **Full catalogue** and **iMac view** to keep your search and filters. On small displays, use the sliders button to show filters.
 
 In Walk, drag to look and use WASD or the direction pad. Try the lamps, computer, chair, coffee table and wastebasket. In Paper Toss, drag upward and release. Start with a vertical drag about a third of the height of the room. Book Hunt gives you a title to find.
 
 ## Check the app
 
-With Google Chrome installed, run `npm.cmd test` to build the app and run a Playwright check in a temporary browser profile. It checks local cover paths, the iMac display, filters, catalogue navigation, a successful throw, favorites and reading status after reload, and phone-size navigation.
+With Google Chrome installed, run `npm.cmd test` to build the app and run a Playwright check in a temporary browser profile. It checks the logo, device appearance changes, shelf navigation, local cover paths, the iMac display, filters, catalogue navigation, a successful throw, favorites and reading status after reload, and phone-size navigation.
 
 ## Files
 
 - `main.tsx`, `desk.css` and `style.css` implement the catalogue, overlays and controls.
 - `library.ts` groups books and computes default book styling.
-- `room.ts` models the room. `art.ts` draws the textures and `skyline.ts` renders the window view.
+- `room.ts` models the room. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the textures and `skyline.ts` renders the window view.
 - `engine.ts` handles camera modes, picking and animation. `toss.ts` loads the physics simulation when you throw the first paper ball.
 
 ## Edition and quotation sources

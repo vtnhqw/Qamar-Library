@@ -1,10 +1,9 @@
 .line .topicIcon {
-  color: var(--main);
-  background: color-mix(in srgb, var(--main) 10%, transparent);
+  color: var(--accent);
   width: 40px;
   height: 40px;
   padding: 9px;
-  border-radius: 12px;
+  border-radius: 14px;
 }
 .selectField {
   display: flex;
@@ -52,8 +51,6 @@
   padding: 0;
   border-radius: 2px;
   container-type: inline-size;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
 }
 .desktop .heading {
   margin: 0;
@@ -231,6 +228,18 @@
   .desktop .cover {
     height: 63px;
     width: 42px;
+    padding: 3px;
+    font-size: 7px;
+    overflow: hidden;
+  }
+  .desktop .cover i {
+    font-size: 6px;
+  }
+  .desktop .cover span {
+    font-size: 12px;
+  }
+  .desktop .item:is(:hover, :focus-visible) .cover {
+    transform: none;
   }
   .desktop article .round {
     right: 6px;
@@ -246,6 +255,27 @@
   }
 }
 
+@container (max-width:320px) {
+  .desktop .heading {
+    padding-block: 3px;
+  }
+  .desktop .grid {
+    padding-bottom: 4px;
+  }
+  .desktop .item {
+    padding-block: 4px;
+  }
+  .desktop .cover {
+    height: 52px;
+    width: 35px;
+  }
+  .desktop .jacket {
+    height: 56px;
+  }
+  .desktop .item small {
+    font-size: 11px;
+  }
+}
 .rotate {
   background: #171920e8;
   color: white;

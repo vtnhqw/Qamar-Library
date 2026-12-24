@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Book, seed, ink, color } from './library'
+import { type Book, books, seed, ink, color } from './library'
 
 export type C = CanvasRenderingContext2D
 export function paint(w: number, h: number, draw: (c: C) => void, lit = true) {
@@ -12,6 +12,80 @@ export function paint(w: number, h: number, draw: (c: C) => void, lit = true) {
   map.anisotropy = 4
   return lit ? new T.MeshLambertMaterial({ map }) : new T.MeshBasicMaterial({ map })
 }
+// The miniature screen uses the catalogue palette, including the user's override.
+export function cataloguePreview(host: HTMLCanvasElement, invalidate: () => void) {
+  const titles = books.slice(0, 5)
+  const covers = titles.map((b) => {
+    if (!b.cover) return
+    const img = new Image()
+    img.src = b.cover
+    return img
+  })
+  function draw(c: C) {
+    const css = getComputedStyle(host)
+    const token = (name: string) => css.getPropertyValue('--' + name).trim()
+    function box(x: number, y: number, w: number, h: number, r: number, fill: string) {
+      c.fillStyle = fill
+      c.beginPath()
+      c.roundRect(x, y, w, h, r)
+      c.fill()
+    }
+    c.fillStyle = token('base')
+    c.fillRect(0, 0, 1024, 576)
+    c.fillStyle = token('ink')
+    c.font = 'bold 39px "Segoe UI", sans-serif'
+    c.fillText('Catalogue', 32, 60)
+    c.font = '20px "Segoe UI", sans-serif'
+    c.fillStyle = token('muted')
+    c.fillText(books.length + (books.length === 1 ? ' book' : ' books'), 252, 57)
+    box(836, 24, 156, 44, 22, token('main'))
+    c.fillStyle = '#fff'
+    c.fillText('Surprise me', 861, 53)
+    for (const [x, w, text] of [
+      [32, 493, 'Title, author or topic'],
+      [536, 150, 'All topics'],
+      [696, 144, 'All statuses'],
+      [850, 142, 'Favorites'],
+    ] as const) {
+      box(x, 86, w, 46, 13, token('paper'))
+      c.fillStyle = token('muted')
+      c.fillText(text, x + 18, 116)
+    }
+    titles.forEach((b, i) => {
+      const x = 32 + i * 196
+      box(x, 155, 176, 226, 15, token('paper'))
+      const img = covers[i]
+      c.save()
+      c.shadowColor = '#0003'
+      c.shadowBlur = 12
+      c.shadowOffsetY = 5
+      if (img?.naturalWidth) {
+        c.globalAlpha = host.closest('.night') ? 0.89 : 1
+        c.drawImage(img, x + 27, 175, 122, 184)
+      } else box(x + 27, 175, 122, 184, 3, color(b))
+      c.restore()
+      c.fillStyle = token('ink')
+      c.font = 'bold 19px "Segoe UI",sans-serif'
+      c.fillText(b.title, x, 416, 176)
+      c.fillStyle = token('muted')
+      c.font = '17px "Segoe UI",sans-serif'
+      c.fillText(b.author, x, 445, 176)
+    })
+  }
+  const display = paint(1024, 576, draw, false)
+  const texture = display.map!
+  function redraw() {
+    draw(texture.image.getContext('2d')!)
+    texture.needsUpdate = true
+    invalidate()
+  }
+  for (const img of covers) if (img) img.onload = redraw
+  display.addEventListener('dispose', () => {
+    for (const img of covers) if (img) img.onload = null
+  })
+  return { display, redraw }
+}
+
 export function rand(n: number) {
   return () => {
     n = (Math.imul(1664525, n) + 1013904223) >>> 0

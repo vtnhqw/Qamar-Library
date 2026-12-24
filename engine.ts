@@ -6,6 +6,7 @@ import { rows, weight, thickness, seed, color, rowOf, type Book } from './librar
 type Mode = 'Mac' | 'Orbit' | 'Walk' | 'Shelf' | 'Toss'
 type Action = (name: string, value?: any) => void
 const clamp = T.MathUtils.clamp
+const homeDistance = 7.04
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 function dispose(o: T.Object3D) {
   o.traverse((m) => {
@@ -39,19 +40,21 @@ export function build(el: HTMLCanvasElement, send: Action) {
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
     debug && /SwiftShader|llvmpipe|Basic Render Driver/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  const env = room(scene, renderer, !!software || innerWidth<700, () => {dirty=true})
+  const env = room(scene, renderer, !!software || innerWidth < 700, () => {
+    dirty = true
+  })
   const ray = new T.Raycaster(),
     pointer = new T.Vector2()
   let width = 1,
     height = 1,
     dirty = true,
     shadow = true,
-    night = 0,
-    light = 0
+    night = Number(!!el.closest('.night')),
+    light = night
   let mode: Mode = 'Orbit',
     yaw = 0,
     pitch = 0,
-    distance = 6.66,
+    distance = homeDistance,
     walkFov = 55,
     page = 0,
     row = 0,
@@ -263,8 +266,23 @@ export function build(el: HTMLCanvasElement, send: Action) {
     }
     return null
   }
+
   let macReady = false
-  function switchTo(m: Mode) {
+  let flight:
+    | { start: number; duration: number; position: T.Vector3; orientation: T.Quaternion; fov: number }
+    | undefined
+  function switchTo(m: Mode, instant = false) {
+    // A time-based move makes the last few centimetres predictable on slower GPUs.
+    flight =
+      m === 'Mac' || (mode === 'Mac' && m === 'Orbit')
+        ? {
+            start: performance.now(),
+            duration: instant ? 0 : m === 'Mac' ? 720 : 540,
+            position: camera.position.clone(),
+            orientation: camera.quaternion.clone(),
+            fov: camera.fov,
+          }
+        : undefined
     mode = m
     env.screen.visible = true
     macReady = false
@@ -278,7 +296,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       walkFov = 55
     }
     yaw = pitch = 0
-    distance = 6.66
+    distance = homeDistance
     dirty = true
   }
   function focus(i: number, b?: Book) {
@@ -344,7 +362,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
   const abort = new AbortController(),
     opts = { signal: abort.signal }
   function zoom(step: number) {
-    if (mode === 'Orbit') distance = clamp(distance + step, 3.55, 7.32)
+    if (mode === 'Orbit') distance = clamp(distance + step, 3.8, 7.42)
     if (mode === 'Walk') walkFov = clamp(walkFov + step * 12, 31, 78)
     if (mode === 'Shelf') distance = clamp(distance + step * 1.5, 4, 8.5)
     dirty = true
@@ -460,7 +478,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
   let time = performance.now(),
     raf = 0,
     first = true
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let lastSecond = -1
   function tick(now: number) {
     const second = Math.floor(Date.now() / 1000)
@@ -482,9 +500,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
     time = now
     dirty = false
     const t =
-      first || reduced || (mode === 'Mac' && !env.screen.visible && !macReady)
+      first || reduced.matches || (mode === 'Mac' && !env.screen.visible && !macReady)
         ? 1
-        : 1 - Math.exp(-dt * (mode === 'Mac' ? 5.8 : 8))
+        : 1 - Math.exp(-dt * 9)
     if (mode === 'Walk' && !selected && keys.size) {
       const pressed = (k: string) => +keys.has(k)
       const v = vec(pressed('d') - pressed('a'), 0, pressed('s') - pressed('w'))
@@ -504,32 +522,32 @@ export function build(el: HTMLCanvasElement, send: Action) {
           return Math.abs(dx * c - dz * s) > halfW + 0.19 || Math.abs(dx * s + dz * c) > halfD + 0.19
         }
         return (
-          outside(-2.42, .52, .37, 0.76, 0.64) &&
+          outside(-2.42, 0.52, 0.37, 0.76, 0.64) &&
           outside(2.689, -1.332, -0.092, 1.09, 0.51) &&
           Math.hypot(x + 3.38, z + 0.18) > 0.52 &&
           Math.hypot(x + 2.79, z + 1.23) > 0.53 &&
           Math.hypot(x - 2.06, z + 0.175) > 0.63 &&
           Math.hypot(x - binX, z - binZ) > 0.45 &&
-          Math.hypot(x + .96, z - .49) > 0.6
+          Math.hypot(x + 0.96, z - 0.49) > 0.6
         )
       }
       if (valid(walkPos.x + v.x, walkPos.z)) walkPos.x += v.x
       if (valid(walkPos.x, walkPos.z + v.z)) walkPos.z += v.z
     }
-    let fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.695 / camera.aspect))))
+    let fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.757 / camera.aspect))))
     if (mode === 'Mac') {
       // Keep the full housing and stand in frame. The lens is parallel to the glass.
-      const frameWidth = Math.min(width * 0.91, height * 1.018)
+      const frameWidth = Math.min(width * 0.9, height * 1.018, Math.max(600, height * 0.94))
       const depth = 2.22
       fov = T.MathUtils.radToDeg(2 * Math.atan((0.5075 * height) / (depth * frameWidth)))
       goal.copy(env.screen.localToWorld(vec(0, -0.156, depth)))
     } else if (mode === 'Orbit') {
       goal.set(
         clamp(distance * Math.sin(yaw), -3.74, 3.74),
-        clamp(2.2 + pitch * distance, 1.69, 3.27),
+        clamp(2.32 + pitch * distance, 1.77, 3.27),
         -1.83 + distance * Math.cos(yaw),
       )
-      target.set(-0.095 + (camera.aspect < 0.95 ? yaw * 3.35 : 0), 1.23, -1.83)
+      target.set(-0.095 + (camera.aspect < 0.95 ? yaw * 3.35 : 0), 1.13, -1.83)
     } else if (mode === 'Walk') {
       goal.copy(walkPos)
       fov = walkFov
@@ -547,7 +565,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
             camera.aspect < 0.85 ? Math.min(2.32, 1.04 / camera.aspect) : 1.54,
           ) *
             distance) /
-            6.66,
+            homeDistance,
       )
       target.set(x, y, shelfZ)
     } else {
@@ -559,9 +577,19 @@ export function build(el: HTMLCanvasElement, send: Action) {
     else if (mode === 'Walk') rotation.set(pitch, yaw, 0, 'YXZ')
     else rotation.setFromRotationMatrix(new T.Matrix4().lookAt(goal, target, vec(0, 1, 0)))
     const q = new T.Quaternion().setFromEuler(rotation)
-    camera.position.lerp(goal, t)
-    camera.quaternion.slerp(q, mode === 'Walk' ? Math.min(1, t * 2) : t)
-    camera.fov = T.MathUtils.lerp(camera.fov, fov, t)
+    if (flight) {
+      const u = !flight.duration || reduced.matches ? 1 : clamp((now - flight.start) / flight.duration, 0, 1)
+      const ease = u * u * (3 - 2 * u)
+      camera.position.lerpVectors(flight.position, goal, ease)
+      camera.quaternion.slerpQuaternions(flight.orientation, q, ease)
+      camera.fov = T.MathUtils.lerp(flight.fov, fov, ease)
+      if (u === 1) flight = undefined
+      else dirty = true
+    } else {
+      camera.position.lerp(goal, t)
+      camera.quaternion.slerp(q, mode === 'Walk' ? Math.min(1, t * 2) : t)
+      camera.fov = T.MathUtils.lerp(camera.fov, fov, t)
+    }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     if (
@@ -570,19 +598,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
       Math.abs(camera.fov - fov) > 0.002
     )
       dirty = true
-    if (
-      mode === 'Mac' &&
-      !macReady &&
-      camera.position.distanceTo(goal) < 0.005 &&
-      camera.quaternion.angleTo(q) < 0.002 &&
-      Math.abs(camera.fov - fov) < 0.08
-    ) {
+    if (mode === 'Mac' && !macReady && !flight) {
       // Measure the actual projected display after the camera lands, including on resize.
-      camera.position.copy(goal)
-      camera.quaternion.copy(q)
-      camera.fov = fov
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
       const { width: w, height: h } = env.screen.geometry.parameters
       const a = env.screen.localToWorld(vec(-w / 2, h / 2)).project(camera)
       const b = env.screen.localToWorld(vec(w / 2, -h / 2)).project(camera)
@@ -595,10 +612,11 @@ export function build(el: HTMLCanvasElement, send: Action) {
       })
       macReady = true
     }
-    if (Math.abs(light - night) > 0.001 || first) {
-      light = T.MathUtils.lerp(light, night, t)
+    if (light !== night || first) {
+      light = reduced.matches ? night : T.MathUtils.lerp(light, night, 1 - Math.exp(-dt * 14))
+      if (Math.abs(light - night) < 0.005) light = night
       env.light(light)
-      dirty = true
+      if (light !== night) dirty = true
     }
     for (const o of objects.values()) {
       const resetQ = o.userData.rest as T.Quaternion
@@ -639,6 +657,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
         )
           continue
         const pos = vec(home.x, home.y, z)
+        if (o.children[0].castShadow && Math.abs(o.position.z - z) > 0.0001) shadow = true
         o.position.lerp(pos, Math.min(1, t * 1.75))
         o.quaternion.slerp(resetQ, t)
         o.scale.lerp(vec(1, 1, 1), t)
@@ -703,8 +722,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
       dirty = true
     },
     night(value: boolean) {
+      if (night === +value) return
       night = +value
-      dirty = true
+      env.redraw()
     },
     pause() {
       keys.clear()

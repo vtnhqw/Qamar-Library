@@ -22,7 +22,11 @@ try {
     channel: 'chrome',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   })
-  const p = await browser.newPage({ viewport: { width: 980, height: 660 }, reducedMotion: 'reduce' })
+  const p = await browser.newPage({
+    viewport: { width: 980, height: 660 },
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  })
   p.setDefaultTimeout(75000)
   const errors = []
   const requests = new Set()
@@ -31,12 +35,39 @@ try {
     if (res.status() >= 400) errors.push(res.status() + ' ' + res.url())
   })
   p.on('pageerror', (e) => errors.push(e.message))
+  p.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
   const button = (name) => p.getByRole('button', { name, exact: true }).first()
   const click = async (name) => {
     await button(name).click()
   }
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.dock').waitFor()
+  await p.locator('.app.night').waitFor()
+  assert.equal(
+    await p.locator('link[rel=icon]').getAttribute('href'),
+    await p.locator('.brand img').getAttribute('src'),
+  )
+  assert.ok(await p.locator('.brand img').evaluate((i) => i.naturalWidth > 0))
+  await p.emulateMedia({ colorScheme: 'light' })
+  await button('Night mode').waitFor()
+  await p.emulateMedia({ colorScheme: 'dark' })
+  await button('Day mode').waitFor()
+  await click('Day mode')
+  await click('Shelves')
+  await p.locator('.line').first().hover()
+  assert.ok(
+    await p
+      .locator('.line')
+      .first()
+      .evaluate((e) => parseFloat(getComputedStyle(e).borderRadius) >= 16),
+  )
+  assert.ok(await p.locator('.modal').evaluate((el) => el.scrollHeight === el.clientHeight))
+  if ((await p.locator('.shelvesPanel .line').count()) <= 3)
+    assert.ok(await p.locator('.panelBody').evaluate((el) => el.scrollHeight === el.clientHeight))
+  await p.keyboard.press('Escape')
+  console.log('Device theme, manual override, logo and shelves passed')
   assert.ok(
     books.every((b) => !b.backCover || !requests.has(b.backCover)),
     'Rear photos loaded before inspection',
@@ -46,6 +77,9 @@ try {
   await click('iMac view')
   const desktop = p.locator('.desktop')
   await desktop.waitFor()
+  await click('Night mode')
+  assert.equal(await desktop.evaluate((el) => getComputedStyle(el).colorScheme), 'dark')
+  await click('Day mode')
   const topic = p.getByLabel('Topic', { exact: true })
   await topic.selectOption(sample.category)
   assert.equal(await p.locator('article').count(), books.filter((b) => b.category === sample.category).length)

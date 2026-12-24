@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Qalam Library</title>
+  <defs>
+    <linearGradient id="ink" x2=".82" y2="1">
+      <stop stop-color="#3186ff"/><stop offset=".6" stop-color="#234dd6"/><stop offset="1" stop-color="#242499"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ink)" d="M32 0C6 0 0 6 0 32s6 32 32 32 32-6 32-32S58 0 32 0"/>
+  <path d="M46.9 30a17 17 0 1 0-17.4 16.8" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round"/>
+  <path fill="#ffd68a" d="m29 29 14 3.3 4.3 9.7-5.4 5.4-9.7-4.3z"/>
+  <path stroke="#243db5" stroke-width="2.1" d="m28 28 10.4 10.4"/>
+  <circle cx="38.4" cy="38.4" r="2.6" fill="#243db5"/>
+  <path stroke="#ffd68a" stroke-width="7" d="m46 46 6 6"/>
+</svg>

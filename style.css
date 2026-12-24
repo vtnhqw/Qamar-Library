@@ -17,28 +17,35 @@ body {
 .app {
   --paper: #ffffff;
   --ink: #191a1f;
-  --base: #f5f5f7;
+  --base: #f6f6f8;
   --muted: #616169;
   --line: #dedee5;
   --soft: #ebebef;
-  --main: #0066cc;
+  --main: #0564cd;
+  --accent: #0863c7;
+  --hover: #096fe211;
+  --thumb: #71717e63;
+  --hairline: #0000000d;
   --white: #fff;
-  --glass: #ffffffdb;
+  --glass: #fafafcec;
   --header: 72px;
   background: var(--base);
   color: var(--ink);
   height: 100dvh;
 }
 .night {
-  --paper: #222329;
-  --base: #111116;
+  --paper: #202127;
+  --base: #101116;
   --ink: #f8f8fc;
   --muted: #babac4;
   --line: #414149;
   --soft: #33343d;
-  --main: #0874d6;
-  --white: #fff;
-  --glass: #171822db;
+  --main: #076ace;
+  --accent: #70b7ff;
+  --hover: #72b5ff22;
+  --thumb: #d0d1e364;
+  --hairline: #ffffff19;
+  --glass: #212129ed;
   color-scheme: dark;
 }
 button,
@@ -99,7 +106,7 @@ svg {
 button:focus-visible,
 select:focus-visible,
 label:focus-within {
-  outline: 3px solid #db9438;
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 header {
@@ -121,14 +128,9 @@ header {
 .brand:hover {
   background: none;
 }
-.brand svg {
+.brand img {
   margin-right: 5px;
-  color: white;
-  background: linear-gradient(145deg, #47b5ff, #0357e0);
-  border-radius: 9px;
-  padding: 6px;
-  width: 34px;
-  height: 34px;
+  display: block;
 }
 nav {
   background: var(--soft);
@@ -182,10 +184,9 @@ main,
   overflow: hidden;
 }
 .room {
-  background: #c39968;
+  background: var(--base);
 }
 .hidden {
-  visibility: hidden;
   pointer-events: none;
   position: absolute;
   inset: 0;
@@ -243,7 +244,7 @@ canvas:active {
 .modal {
   background: var(--glass);
   backdrop-filter: saturate(170%) blur(26px);
-  border: 1px solid #ffffff42;
+  border: 1px solid var(--hairline);
   box-shadow:
     0 4px 22px #0002,
     0 1px 3px #0001;
@@ -383,9 +384,13 @@ small {
   pointer-events: none;
 }
 .catalog {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--base);
   height: 100%;
-  overflow: auto;
-  padding: 42px max(4vw, calc((100vw - 1320px) / 2)) 120px;
+  padding: clamp(22px, 4.5vh, 42px) max(4vw, calc((100vw - 1320px) / 2))
+    max(18px, env(safe-area-inset-bottom));
 }
 h1,
 h2 {
@@ -397,7 +402,7 @@ h2 {
 }
 .heading {
   gap: 15px;
-  margin: 0 0 26px;
+  margin: 0 0 clamp(14px, 2.8vh, 26px);
 }
 .heading span {
   color: var(--muted);
@@ -408,7 +413,7 @@ h2 {
 }
 .filters {
   gap: 10px;
-  margin: 0 0 30px;
+  margin: 0 0 clamp(16px, 3vh, 30px);
   flex-wrap: wrap;
 }
 label,
@@ -416,7 +421,7 @@ label,
 select {
   min-height: 44px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 15px;
   padding: 0 16px;
   font-size: 14px;
 }
@@ -437,7 +442,7 @@ input {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
-  gap: 33px 22px;
+  gap: 28px clamp(14px, 1.65vw, 22px);
 }
 article {
   position: relative;
@@ -456,7 +461,14 @@ article .round svg {
   width: 16px;
 }
 .liked {
-  color: #ce4f33;
+  color: #c13742;
+}
+.night .liked {
+  color: #ff7c87;
+}
+.night .cover img,
+.night .line img {
+  filter: brightness(0.89);
 }
 .item {
   display: flex;
@@ -474,7 +486,7 @@ article .round svg {
 .item:hover {
   background: none;
 }
-.item:hover .cover {
+.item:is(:hover, :focus-visible) .cover {
   transform: translateY(-6px);
 }
 .item > b {
@@ -493,7 +505,7 @@ article .round svg {
 }
 .jacket {
   width: 100%;
-  height: 270px;
+  height: clamp(234px, 36vh, 270px);
   border-radius: 20px;
   border: 1px solid var(--line);
   background: var(--paper);
@@ -558,22 +570,46 @@ article .round svg {
   background: #14152161;
   backdrop-filter: blur(6px);
 }
+
+.veil:not(.inspect) {
+  position: fixed;
+  z-index: 6;
+  background: rgb(14 19 30 / 32%);
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
 .modal,
 .card {
-  width: min(450px, 92%);
-  border-radius: 24px;
-  padding: 26px;
-  max-height: 90%;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  overflow: hidden;
   pointer-events: auto;
+  max-height: 100%;
+  box-shadow:
+    0 24px 72px #0d132533,
+    0 2px 10px #12182d14;
+}
+.modal {
+  width: min(448px, 100%);
+  padding: 18px 10px 12px;
 }
 .card {
-  width: min(360px, 91%);
+  width: min(376px, 92%);
+  max-height: calc(100% - 28px);
+  padding: 18px 10px 16px;
   overflow-wrap: anywhere;
 }
+.modal .top {
+  padding: 0 8px 10px 15px;
+}
+.modal h2 {
+  font-size: clamp(22px, 4vw, 27px);
+  letter-spacing: -0.9px;
+}
 .top {
+  flex: none;
   gap: 8px;
-  margin-bottom: 22px;
+  padding: 0 10px 12px 14px;
 }
 .top span,
 .top h2 {
@@ -583,9 +619,101 @@ article .round svg {
   font-weight: 600;
   color: var(--muted);
 }
-.modal label {
-  margin-bottom: 12px;
+.top .round {
+  border: none;
+  background: var(--soft);
+  width: 40px;
+  min-height: 40px;
 }
+.top .round:hover {
+  background: var(--hover);
+}
+.modal label {
+  flex: none;
+  margin: 0 10px 10px;
+}
+.scrollArea,
+.catalog {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--thumb) transparent;
+  scroll-padding-block: 8px;
+}
+@supports selector(::-webkit-scrollbar) {
+  :is(.scrollArea, .catalog) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  :is(.scrollArea, .catalog)::-webkit-scrollbar {
+    width: 7px;
+  }
+  :is(.scrollArea, .catalog)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  :is(.scrollArea, .catalog)::-webkit-scrollbar-button {
+    display: none;
+    height: 0;
+  }
+  :is(.scrollArea, .catalog)::-webkit-scrollbar-thumb {
+    border-radius: 20px;
+    background: var(--thumb);
+    border: 1px solid transparent;
+    background-clip: padding-box;
+  }
+}
+.panelBody {
+  padding: 3px 4px;
+}
+.cardBody,
+.helpPanel {
+  padding: 6px 14px;
+}
+.helpPanel h3:first-child {
+  margin-top: 0;
+}
+.helpPanel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+.cardBody .wide {
+  margin-bottom: 3px;
+}
+.cardBody .states {
+  padding: 4px;
+}
+.scrollArea:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-height: 395px) {
+  .modal {
+    padding: 9px 7px;
+    border-radius: 23px;
+  }
+  .modal .top {
+    padding-bottom: 4px;
+  }
+  .modal .line {
+    min-height: 56px;
+    padding-block: 6px;
+  }
+  .modal h2 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 385px) {
+  .modal {
+    padding-inline: 6px;
+  }
+  .modal .line {
+    padding-inline: 10px;
+    gap: 10px;
+  }
+}
+
 .card .cover {
   margin: 0 auto 24px;
 }
@@ -620,20 +748,68 @@ h4 {
 }
 .line {
   width: 100%;
-  white-space: normal;
-  padding: 14px 8px;
+  min-height: 68px;
   gap: 14px;
-  border-radius: 8px;
+  border-radius: 18px;
+  padding: 11px 14px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  transition:
+    background-color 0.16s ease-out,
+    scale 0.15s;
+}
+.line + .line {
+  margin-top: 3px;
 }
 .line span {
   margin-right: auto;
 }
+.line small {
+  font-size: 13px;
+  margin-top: 2px;
+}
+.line > svg:last-child {
+  color: var(--muted);
+  width: 17px;
+  transition: transform 0.16s ease-out;
+}
+.line:is(:focus-visible, :hover) {
+  background: var(--hover);
+}
+.line:focus-visible {
+  outline-offset: -2px;
+}
+.line:active {
+  transform: none;
+  scale: 0.985;
+}
+.line:is(:focus-visible, :hover) > svg:last-child {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+.line .topicIcon {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .line i {
   height: 36px;
   width: 11px;
   border-radius: 2px;
+}
+@media (min-width: 900px) {
+  .catalog:not(.desktop) .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 741px) {
+  .jacket .cover {
+    width: clamp(112px, min(13vw, 19.2vh), 141px);
+    height: auto;
+    aspect-ratio: 2/3;
+  }
 }
 @media (max-width: 1130px) {
   .hint {
@@ -681,7 +857,7 @@ h4 {
   .brand {
     font-size: 21px;
   }
-  .brand svg {
+  .brand img {
     margin: 0;
   }
   .brand span {
@@ -718,10 +894,10 @@ h4 {
     background: none;
   }
   .card {
-    padding: 16px;
+    padding: 12px 6px;
   }
   .card .top {
-    margin-bottom: 7px;
+    padding-bottom: 6px;
   }
   .card h2 {
     font-size: 24px;
@@ -800,13 +976,13 @@ h4 {
 
 nav,
 .states {
-  border-radius: 13px;
+  border-radius: 17px;
   padding: 4px;
 }
 nav button,
 .states button {
-  border-radius: 10px;
-  min-height: 36px;
+  border-radius: 13px;
+  min-height: 38px;
 }
 nav button.active,
 nav button.active:hover,
@@ -818,8 +994,12 @@ nav button.active:hover,
     0 0 0 0.5px #0001;
   color: var(--ink);
 }
+nav button:not(.active):hover,
+.states button:not(.active):hover {
+  background: color-mix(in srgb, var(--paper) 53%, transparent);
+}
 nav button.active svg {
-  color: #007aff;
+  color: var(--accent);
 }
 .search {
   border-radius: 13px;
@@ -841,7 +1021,7 @@ nav button.active svg {
   background: var(--paper);
 }
 .cover:has(img:not([hidden])) :is(b, i, span) {
-  visibility: hidden;
+  display: none;
 }
 .cover img {
   box-shadow:
@@ -853,9 +1033,6 @@ nav button.active svg {
 }
 input::placeholder {
   color: var(--muted);
-}
-.line {
-  min-height: 66px;
 }
 .line i {
   flex: none;
@@ -923,7 +1100,7 @@ input::placeholder {
     gap: 20px 12px;
   }
   .catalog {
-    padding: 20px 14px 70px;
+    padding: 20px 14px max(18px, env(safe-area-inset-bottom));
   }
   .filters {
     display: grid;
@@ -1010,7 +1187,7 @@ input::placeholder {
     font-size: 0;
     gap: 0;
   }
-  .brand svg {
+  .brand img {
     width: 30px;
     height: 30px;
   }
@@ -1042,7 +1219,7 @@ input::placeholder {
     padding: 12px;
   }
   .card .top {
-    margin-bottom: 4px;
+    padding-bottom: 4px;
   }
   .card h2 {
     font-size: 21px;
@@ -1071,11 +1248,57 @@ input::placeholder {
     display: none;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .desktop > :is(.heading, .filters, .grid) {
+    animation: dim 0.16s ease-out;
+  }
+  .modal,
+  .card {
+    animation: appear 0.21s cubic-bezier(0.2, 0.78, 0.22, 1);
+  }
+  .veil {
+    animation: dim 0.17s ease-out;
+  }
+  .app,
+  header,
+  nav,
+  .catalog,
+  .jacket,
+  .modal,
+  .card,
+  input,
+  select,
+  .bar,
+  .states {
+    transition:
+      background-color 0.22s ease,
+      color 0.19s ease,
+      border-color 0.22s ease;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app,
+  .app.night {
+    --glass: var(--paper);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
   }
-  .item:hover .cover {
+  .item:is(:hover, :focus-visible) .cover,
+  .line:is(:hover, :focus-visible) > svg:last-child {
     transform: none;
   }
 }
