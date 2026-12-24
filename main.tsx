@@ -1,0 +1,728 @@
+import { useState, useRef, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  BookOpen,
+  LibraryBig,
+  Box,
+  Search,
+  Sun,
+  Moon,
+  CircleHelp,
+  Orbit,
+  Footprints,
+  Gamepad2,
+  RotateCcw,
+  Plus,
+  Minus,
+  Maximize,
+  Minimize,
+  Mouse,
+  Heart,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Shuffle,
+  MapPin,
+  MoveLeft,
+  MoveRight,
+  MoveUp,
+  MoveDown,
+  Target,
+  Trash2,
+} from 'lucide-react'
+import {
+  books,
+  rows,
+  pages,
+  topics,
+  rowOf,
+  liked,
+  statusOf,
+  statuses,
+  color,
+  ink,
+  type Book,
+  type Settings,
+} from './library'
+import type { Engine } from './engine'
+import '@fontsource-variable/dm-sans'
+import '@fontsource/fraunces/latin-500.css'
+import './style.css'
+
+function jacket(b: Book) {
+  return (
+    <div className="cover" style={{ backgroundColor: color(b), color: ink(b) }}>
+      <b>{b.title}</b>
+      <span>✵</span>
+      <i>{b.author}</i>
+      {b.cover && <img src={b.cover} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+    </div>
+  )
+}
+function App() {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    engine = useRef<Engine | null>(null),
+    events = useRef<(s: string, v?: any) => void>(() => {})
+  const [ready, setReady] = useState(false),
+    [error, setError] = useState(false)
+  const [catalog, setCatalog] = useState(false),
+    [night, setNight] = useState(false),
+    [full, setFull] = useState(false)
+  const [popup, pop] = useState(''),
+    [mode, setMode] = useState('Orbit'),
+    [row, setRow] = useState(0),
+    [page, setPage] = useState(0)
+  const [tip, setTip] = useState<any>(),
+    [detail, choose] = useState<Book>(),
+    [aim, setAim] = useState<any>()
+  const [term, setTerm] = useState(''),
+    [query, search] = useState(''),
+    [topic, filter] = useState(''),
+    [status, show] = useState(''),
+    [fav, like] = useState(false)
+  const [hunt, setHunt] = useState<Book>(),
+    [notice, say] = useState(''),
+    [shots, thrown] = useState(0),
+    [score, point] = useState(0)
+  const [prefs, setPrefs] = useState<Settings>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('qalam.library') || '{}') || {}
+    } catch {
+      return {}
+    }
+  })
+  const timer = useRef<number>(0)
+  function note(s: string) {
+    say(s)
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => say(''), 2800)
+  }
+  function save(b: Book, value: object) {
+    const next = { ...prefs, [b.id]: { ...prefs[b.id], ...value } }
+    setPrefs(next)
+    try {
+      localStorage.setItem('qalam.library', JSON.stringify(next))
+    } catch {
+      note('Browser storage unavailable. Changes last for this session.')
+    }
+  }
+  function close() {
+    pop('')
+    choose(undefined)
+    engine.current?.close()
+    setTip(null)
+    setTerm('')
+  }
+  function home() {
+    close()
+    setCatalog(false)
+    setHunt(undefined)
+    engine.current?.switchTo('Orbit')
+  }
+  function catalogue(reading = false) {
+    home()
+    search('')
+    filter('')
+    show(reading ? 'Reading' : '')
+    like(false)
+    setCatalog(true)
+  }
+  function panel(name: string) {
+    close()
+    engine.current?.pause()
+    pop(name)
+  }
+  function toggleLight() {
+    setNight((v) => !v)
+  }
+  function open(b: Book) {
+    if (hunt) {
+      if (hunt !== b) {
+        note('Try another spine')
+        return
+      }
+      setHunt(undefined)
+      note('You found it!')
+    }
+    close()
+    choose(b)
+    if (!catalog) engine.current?.inspect(b)
+  }
+  function find(b: Book) {
+    close()
+    setHunt(undefined)
+    setCatalog(false)
+    engine.current?.focus(rowOf(b), b)
+    note(b.title)
+  }
+  function random() {
+    const list = books.filter((b) => statusOf(b, prefs) === 'Unread')
+    return (list.length ? list : books)[Math.floor(Math.random() * (list.length || books.length))]
+  }
+  function escape() {
+    if (popup || detail) close()
+    else if (mode === 'Shelf') engine.current?.switchTo('Orbit')
+    else if (!catalog) home()
+  }
+  events.current = (name, v) => {
+    switch (name) {
+      case 'mode':
+        setMode(v)
+        break
+      case 'page':
+        setPage(v)
+        break
+      case 'row':
+        setRow(v)
+        break
+      case 'tooltip':
+        setTip(v)
+        break
+      case 'book':
+        open(v)
+        break
+      case 'action':
+        if (v === 'pc') catalogue()
+        else if (v === 'chair') catalogue(true)
+        else if (v === 'bin') startToss()
+        else if (v === 'table') {
+          if (books.length) open(random())
+        } else toggleLight()
+        break
+      case 'aim':
+        setAim(v)
+        break
+      case 'score':
+        point((n) => n + 1)
+        note('In the basket!')
+        break
+      case 'throw':
+        thrown((n) => n + 1)
+        break
+      case 'escape':
+        escape()
+        break
+      case 'search':
+        panel('search')
+        break
+    }
+  }
+  useEffect(() => {
+    let active = true
+    import('./engine')
+      .then(({ build }) => {
+        if (!active) return
+        engine.current = build(canvas.current!, (...args) => events.current(...args))
+        setReady(true)
+      })
+      .catch((e) => {
+        console.error(e)
+        setError(true)
+        setCatalog(true)
+      })
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') events.current('escape')
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        events.current('search')
+      }
+    }
+    const check = () => setFull(!!document.fullscreenElement)
+    window.addEventListener('keydown', key)
+    document.addEventListener('fullscreenchange', check)
+    return () => {
+      active = false
+      engine.current?.destroy()
+      window.removeEventListener('keydown', key)
+      document.removeEventListener('fullscreenchange', check)
+    }
+  }, [])
+  useEffect(() => {
+    engine.current?.night(night)
+  }, [ready, night])
+  useEffect(() => {
+    engine.current?.reading(books.filter((b) => statusOf(b, prefs) === 'Reading'))
+  }, [ready, prefs])
+  function startToss() {
+    home()
+    thrown(0)
+    point(0)
+    engine.current?.switchTo('Toss')
+  }
+  const matches = books.filter((b) =>
+    (b.title + ' ' + b.author + ' ' + b.category)
+      .toLowerCase()
+      .includes((popup === 'search' ? term : query).toLowerCase().trim()),
+  )
+  const results = matches.filter(
+    (b) =>
+      (!topic || b.category === topic) &&
+      (!status || statusOf(b, prefs) === status) &&
+      (!fav || liked(b, prefs)),
+  )
+  const navRow = (step: number) => engine.current?.focus((row + step + rows.length) % rows.length)
+  const mobile = /Mac|iPhone/.test(navigator.platform)
+  const orbit = mode === 'Orbit',
+    walk = mode === 'Walk',
+    shelf = mode === 'Shelf',
+    toss = mode === 'Toss'
+  const heart = (b: Book) => (
+    <button
+      className={'round ' + (liked(b, prefs) ? 'liked' : '')}
+      aria-label={liked(b, prefs) ? 'Remove favorite' : 'Add favorite'}
+      onClick={() => save(b, { favorite: !liked(b, prefs) })}
+    >
+      <Heart fill={liked(b, prefs) ? 'currentColor' : 'none'} />
+    </button>
+  )
+  return (
+    <div className={night ? 'app night' : 'app'}>
+      <header>
+        <button className="brand" onClick={home} disabled={error}>
+          <BookOpen strokeWidth={1.9} />
+          Qalam<span>Library</span>
+        </button>
+        <nav>
+          <button disabled={error} className={!catalog ? 'active' : ''} onClick={home}>
+            <Box />
+            3D Room
+          </button>
+          <button className={catalog ? 'active' : ''} onClick={() => catalogue()}>
+            <LibraryBig />
+            Catalogue
+          </button>
+        </nav>
+        <div className="utilities">
+          <button className="search" title="Search books" onClick={() => panel('search')}>
+            <Search />
+            <span>Search books...</span>
+            <kbd>{mobile ? '⌘' : 'Ctrl'} K</kbd>
+          </button>
+          <button className="round" title={night ? 'Day mode' : 'Night mode'} onClick={toggleLight}>
+            {night ? <Sun /> : <Moon />}
+          </button>
+          <button className="round" title="Help" onClick={() => panel('help')}>
+            <CircleHelp />
+          </button>
+        </div>
+      </header>
+      <main>
+        <div className={'room ' + (catalog ? 'hidden' : '')}>
+          <canvas ref={canvas} aria-label="Interactive reading room" />
+          {!ready && (
+            <div className="loading">
+              <BookOpen />
+              Opening the library…
+            </div>
+          )}
+          {tip && !detail && !popup && (
+            <div
+              className="tip"
+              style={{
+                left: Math.max(116, Math.min(innerWidth - 116, tip.x)),
+                top: tip.y < 160 ? tip.y + 90 : tip.y - 14,
+              }}
+            >
+              {tip.text}
+              <small>{tip.sub}</small>
+            </div>
+          )}
+          {!detail && ready && (
+            <>
+              {pages > 1 && !toss && (
+                <div className="pages bar">
+                  <button
+                    title="Previous bookcase"
+                    onClick={() => engine.current?.page((page - 1 + pages) % pages)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  Case {page + 1} / {pages}
+                  <button title="Next bookcase" onClick={() => engine.current?.page((page + 1) % pages)}>
+                    <ChevronRight />
+                  </button>
+                </div>
+              )}
+              {(walk || hunt || toss) && (
+                <div className="banner bar">
+                  {hunt ? (
+                    <>
+                      <Target />
+                      Find {hunt.title}
+                      <button title="End hunt" onClick={home}>
+                        <X />
+                      </button>
+                    </>
+                  ) : toss ? (
+                    <>
+                      <b>
+                        {score} / {shots}
+                      </b>{' '}
+                      Swipe up to toss · Aim for the basket
+                      <button title="Exit game" onClick={home}>
+                        <X />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Footprints />
+                      WASD to move · Drag to look
+                    </>
+                  )}
+                </div>
+              )}
+              {aim && (
+                <svg className="aim">
+                  <path
+                    d={`M${aim.x} ${aim.y} l${aim.dx} ${aim.dy}`}
+                    stroke="#fff"
+                    strokeDasharray="8 8"
+                    strokeWidth="4"
+                  />
+                  <circle cx={aim.x + aim.dx} cy={aim.y + aim.dy} r="7" fill="white" />
+                </svg>
+              )}
+              {walk && (
+                <div className="pad">
+                  {[
+                    ['w', MoveUp],
+                    ['a', MoveLeft],
+                    ['s', MoveDown],
+                    ['d', MoveRight],
+                  ].map(([k, Icon]: any) => (
+                    <button
+                      key={k}
+                      aria-label={'Move ' + k}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        engine.current?.key(k, true)
+                      }}
+                      onLostPointerCapture={() => engine.current?.key(k, false)}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!toss && (
+                <>
+                  {orbit && (
+                    <div className="hint">
+                      <Mouse />
+                      Drag to orbit <i /> Scroll to zoom
+                    </div>
+                  )}
+                  <div className="dock bar">
+                    {shelf ? (
+                      <>
+                        <button onClick={() => engine.current?.switchTo('Orbit')}>
+                          <ArrowLeft />
+                          Room
+                        </button>
+                        <em />
+                        <button title="Previous shelf" onClick={() => navRow(-1)}>
+                          <ChevronLeft />
+                        </button>
+                        <button onClick={() => panel('shelves')}>{rows[row]?.[0]?.category}</button>
+                        <button title="Next shelf" onClick={() => navRow(1)}>
+                          <ChevronRight />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button className={orbit ? 'active' : ''} onClick={home}>
+                          <Orbit />
+                          Orbit
+                        </button>
+                        <button
+                          className={walk ? 'active' : ''}
+                          onClick={() => {
+                            home()
+                            engine.current?.switchTo('Walk')
+                          }}
+                        >
+                          <Footprints />
+                          Walk
+                        </button>
+                        <em />
+                        <button title="Browse shelves" onClick={() => panel('shelves')}>
+                          <LibraryBig />
+                          Shelves
+                        </button>
+                        <button onClick={() => panel('games')}>
+                          <Gamepad2 />
+                          Games
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <div className="controls bar">
+                    <button title="Zoom out" onClick={() => engine.current?.zoom(0.6)}>
+                      <Minus />
+                    </button>
+                    <button title="Zoom in" onClick={() => engine.current?.zoom(-0.6)}>
+                      <Plus />
+                    </button>
+                    <em />
+                    <button title="Reset view" onClick={home}>
+                      <RotateCcw />
+                    </button>
+                    {document.fullscreenEnabled && (
+                      <button
+                        title="Fullscreen"
+                        onClick={() =>
+                          document.fullscreenElement
+                            ? document.exitFullscreen()
+                            : document.documentElement.requestFullscreen()
+                        }
+                      >
+                        {full ? <Minimize /> : <Maximize />}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {catalog && (
+          <section className="catalog" inert={!!detail || !!popup}>
+            {error && <p>3D is unavailable. Enable WebGL in your browser to open the room.</p>}
+            <div className="heading">
+              <h1>Catalogue</h1>
+              <span>{results.length} books</span>
+              <button className="primary" disabled={!books.length} onClick={() => open(random())}>
+                <Shuffle />
+                Surprise me
+              </button>
+            </div>
+            <div className="filters">
+              <label>
+                <Search />
+                <input
+                  value={query}
+                  placeholder="Title, author or topic"
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <select aria-label="Topic" value={topic} onChange={(e) => filter(e.target.value)}>
+                <option value="">All topics</option>
+                {topics.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+              <select aria-label="Reading status" value={status} onChange={(e) => show(e.target.value)}>
+                <option value="">All statuses</option>
+                {statuses.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+              <button className={fav ? 'active' : ''} onClick={() => like(!fav)}>
+                <Heart />
+                Favorites
+              </button>
+            </div>
+            <div className="grid">
+              {results.map((b) => (
+                <article key={b.id}>
+                  <button className="item" onClick={() => open(b)}>
+                    <div className="jacket">{jacket(b)}</div>
+                    <b>{b.title}</b>
+                    <small>{b.author}</small>
+                    <span>{statusOf(b, prefs)}</span>
+                  </button>
+                  {heart(b)}
+                </article>
+              ))}
+            </div>
+            {!results.length && (
+              <center>
+                <p>No matching books</p>
+                <button className="primary" onClick={() => catalogue()}>
+                  Clear filters
+                </button>
+              </center>
+            )}
+          </section>
+        )}
+        {detail && (
+          <div
+            className={'inspect ' + (catalog ? 'veil' : '')}
+            onClick={(e) => {
+              if (e.currentTarget === e.target) close()
+            }}
+          >
+            {!catalog && <span className="rotate">Drag to rotate the book</span>}
+            <div className="card" role="dialog" aria-label="Book details">
+              <div className="top">
+                <span>{detail.category}</span>
+                {heart(detail)}
+                <button className="round" title="Close" onClick={close}>
+                  <X />
+                </button>
+              </div>
+              {catalog && jacket(detail)}
+              <h2>{detail.title}</h2>
+              <p>
+                {detail.author}
+                {detail.publisher && <> &middot; {detail.publisher}</>}
+              </p>
+              {detail.location && (
+                <p>
+                  <MapPin />
+                  {detail.location}
+                </p>
+              )}
+              {detail.notes && <p>{detail.notes}</p>}
+              <h4>Reading status</h4>
+              <div className="states">
+                {statuses.map((s) => (
+                  <button
+                    key={s}
+                    className={statusOf(detail, prefs) === s ? 'active' : ''}
+                    onClick={() => save(detail, { status: s })}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <button className="primary wide" disabled={!ready} onClick={() => find(detail)}>
+                <MapPin />
+                Find on shelf <ArrowRight />
+              </button>
+            </div>
+          </div>
+        )}
+        {popup && (
+          <div
+            className="veil"
+            onClick={(e) => {
+              if (e.currentTarget === e.target) close()
+            }}
+          >
+            <div className="modal" role="dialog" aria-label={popup}>
+              <div className="top">
+                <h2>
+                  {
+                    { search: 'Find a book', help: 'Room guide', games: 'Games', shelves: 'Browse shelves' }[
+                      popup
+                    ]
+                  }
+                </h2>
+                <button title="Close" className="round" onClick={close}>
+                  <X />
+                </button>
+              </div>
+              {popup === 'search' && (
+                <>
+                  <label>
+                    <Search />
+                    <input
+                      autoFocus
+                      value={term}
+                      placeholder="Search titles, authors or topics"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && matches.length) open(matches[0])
+                      }}
+                      onChange={(e) => setTerm(e.target.value)}
+                    />
+                  </label>
+                  {matches.map((b) => (
+                    <button className="line" key={b.id} onClick={() => open(b)}>
+                      <i style={{ background: color(b) }} />
+                      <span>
+                        {b.title}
+                        <small>
+                          {b.author} · {b.category}
+                        </small>
+                      </span>
+                      <ArrowRight />
+                    </button>
+                  ))}
+                  {!matches.length && <p>No matches. Try another title or author.</p>}
+                </>
+              )}
+              {popup === 'shelves' &&
+                rows.map((r, j) => (
+                  <button
+                    key={j}
+                    className="line"
+                    onClick={() => {
+                      close()
+                      engine.current?.focus(j)
+                    }}
+                  >
+                    <LibraryBig />
+                    <span>
+                      {r[0].category}
+                      <small>
+                        {r.length} books · Shelf {j + 1}
+                      </small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              {popup === 'games' && (
+                <>
+                  <button className="line" onClick={startToss}>
+                    <Trash2 />
+                    <span>
+                      Paper Toss<small>Flick a crumpled page into the basket.</small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  <button
+                    className="line"
+                    disabled={!books.length}
+                    onClick={() => {
+                      home()
+                      setHunt(books[Math.floor(Math.random() * books.length)])
+                    }}
+                  >
+                    <Target />
+                    <span>
+                      Book Hunt<small>Track down a title by exploring the shelves.</small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                </>
+              )}
+              {popup === 'help' && (
+                <>
+                  <h3>Explore the room</h3>
+                  <p>
+                    Drag to change the angle. Pinch or scroll to zoom. In Walk, use WASD or the on-screen
+                    arrows and drag to look around.
+                  </p>
+                  <h3>Browse books</h3>
+                  <p>
+                    Hover over a spine or tap a shelf to move closer. Drag across the shelf and select a book
+                    to inspect it. A red ribbon marks a book in progress. Use Esc to step back.
+                  </p>
+                  <h3>Try the furniture</h3>
+                  <p>
+                    Click the lamp for night mode, the computer for the catalogue, the armchair for current
+                    reads or the coffee table for a surprise.
+                  </p>
+                  <h3>Your collection</h3>
+                  <p>
+                    Edit books.json to change the collection. Reading status and favorites are saved in this
+                    browser.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {notice && (
+          <div className="toast" role="status">
+            {notice}
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

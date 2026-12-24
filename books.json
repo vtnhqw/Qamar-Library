@@ -1,0 +1,38 @@
+[
+  {
+    "id": "q117",
+    "title": "Atomic Habits",
+    "author": "James Clear",
+    "category": "Personal Growth",
+    "spineColor": "#F1DEAD"
+  },
+  {
+    "id": "think-like-a-monk",
+    "title": "Think Like a Monk",
+    "author": "Jay Shetty",
+    "category": "Personal Growth",
+    "spineColor": "#23626C"
+  },
+  {
+    "id": "money-in-stocks",
+    "title": "How to Make Money in Stocks",
+    "author": "William J. O'Neil",
+    "category": "Investing",
+    "spineColor": "#345887"
+  },
+  {
+    "id": "steve-jobs",
+    "title": "Steve Jobs",
+    "author": "Walter Isaacson",
+    "category": "Biography",
+    "spineColor": "#F2EDE1"
+  },
+  {
+    "id": "tim-cook",
+    "title": "Tim Cook",
+    "author": "Leander Kahney",
+    "category": "Biography",
+    "publisher": "Penguin",
+    "spineColor": "#383945"
+  }
+]
