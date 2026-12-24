@@ -15,11 +15,17 @@ import {
   Plus,
   Minus,
   Maximize,
+  Monitor,
   Minimize,
+  SlidersHorizontal,
+  Sprout,
+  ChartNoAxesCombined,
+  UserRound,
   Mouse,
   Heart,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
@@ -39,6 +45,7 @@ import {
   topics,
   rowOf,
   liked,
+  thickness,
   statusOf,
   statuses,
   color,
@@ -47,9 +54,44 @@ import {
   type Settings,
 } from './library'
 import type { Engine } from './engine'
-import '@fontsource-variable/dm-sans'
-import '@fontsource/fraunces/latin-500.css'
+
 import './style.css'
+import './desk.css'
+
+const topicIcons: Record<string, typeof BookOpen> = {
+  'Personal Growth': Sprout,
+  Investing: ChartNoAxesCombined,
+  Biography: UserRound,
+}
+function TopicIcon({ topic }: { topic: string }) {
+  const Icon = topicIcons[topic] ?? BookOpen
+  return <Icon aria-hidden="true" className="topicIcon" />
+}
+function FilterSelect({
+  label,
+  placeholder,
+  options,
+  value,
+  change,
+}: {
+  label: string
+  placeholder: string
+  options: string[]
+  value: string
+  change: (value: string) => void
+}) {
+  return (
+    <div className="selectField">
+      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => (
+          <option key={o}>{o}</option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden="true" />
+    </div>
+  )
+}
 
 function jacket(b: Book) {
   return (
@@ -65,6 +107,10 @@ function App() {
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Engine | null>(null),
     events = useRef<(s: string, v?: any) => void>(() => {})
+  const [screen, setScreen] = useState<{ width: number; height: number; top: number; left: number }>()
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [expanded, expand] = useState(false)
+  const [flipped, flip] = useState(false)
   const [ready, setReady] = useState(false),
     [error, setError] = useState(false)
   const [catalog, setCatalog] = useState(false),
@@ -109,6 +155,7 @@ function App() {
     }
   }
   function close() {
+    flip(false)
     pop('')
     choose(undefined)
     engine.current?.close()
@@ -121,13 +168,25 @@ function App() {
     setHunt(undefined)
     engine.current?.switchTo('Orbit')
   }
-  function catalogue(reading = false) {
-    home()
+  function clearFilters(reading = false) {
     search('')
     filter('')
     show(reading ? 'Reading' : '')
     like(false)
+    setFiltersOpen(false)
+  }
+  function catalogue(reading = false) {
+    home()
+    clearFilters(reading)
     setCatalog(true)
+  }
+  function enterMac() {
+    close()
+    setScreen(undefined)
+    expand(false)
+    setCatalog(true)
+    setHunt(undefined)
+    engine.current?.switchTo('Mac')
   }
   function panel(name: string) {
     close()
@@ -163,11 +222,17 @@ function App() {
   }
   function escape() {
     if (popup || detail) close()
-    else if (mode === 'Shelf') engine.current?.switchTo('Orbit')
+    else if (mode === 'Mac') {
+      if (expanded) expand(false)
+      else home()
+    } else if (mode === 'Shelf') engine.current?.switchTo('Orbit')
     else if (!catalog) home()
   }
   events.current = (name, v) => {
     switch (name) {
+      case 'desktop':
+        setScreen(v)
+        break
       case 'mode':
         setMode(v)
         break
@@ -184,12 +249,16 @@ function App() {
         open(v)
         break
       case 'action':
-        if (v === 'pc') catalogue()
+        if (v === 'pc') enterMac()
+        else if (v === 'clock') note(new Date().toLocaleTimeString())
         else if (v === 'chair') catalogue(true)
         else if (v === 'bin') startToss()
         else if (v === 'table') {
           if (books.length) open(random())
         } else toggleLight()
+        break
+      case 'notice':
+        note(v)
         break
       case 'aim':
         setAim(v)
@@ -223,7 +292,7 @@ function App() {
         setCatalog(true)
       })
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') events.current('escape')
+      if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) events.current('escape')
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         events.current('search')
@@ -264,6 +333,8 @@ function App() {
   )
   const navRow = (step: number) => engine.current?.focus((row + step + rows.length) % rows.length)
   const mobile = /Mac|iPhone/.test(navigator.platform)
+  const mac = mode === 'Mac'
+  const onScreen = mac && !expanded
   const orbit = mode === 'Orbit',
     walk = mode === 'Walk',
     shelf = mode === 'Shelf',
@@ -284,16 +355,34 @@ function App() {
           <BookOpen strokeWidth={1.9} />
           Qalam<span>Library</span>
         </button>
-        <nav>
-          <button disabled={error} className={!catalog ? 'active' : ''} onClick={home}>
-            <Box />
-            3D Room
-          </button>
-          <button className={catalog ? 'active' : ''} onClick={() => catalogue()}>
-            <LibraryBig />
-            Catalogue
-          </button>
-        </nav>
+        {onScreen ? (
+          <nav aria-label="iMac">
+            <button onClick={home}>
+              <ArrowLeft />
+              Room
+            </button>
+            <button onClick={() => expand(true)}>
+              <Maximize />
+              Full catalogue
+            </button>
+          </nav>
+        ) : (
+          <nav>
+            <button
+              disabled={error}
+              aria-pressed={!catalog}
+              className={!catalog ? 'active' : ''}
+              onClick={home}
+            >
+              <Box />
+              3D Room
+            </button>
+            <button aria-pressed={catalog} className={catalog ? 'active' : ''} onClick={() => catalogue()}>
+              <LibraryBig />
+              Catalogue
+            </button>
+          </nav>
+        )}
         <div className="utilities">
           <button className="search" title="Search books" onClick={() => panel('search')}>
             <Search />
@@ -309,7 +398,7 @@ function App() {
         </div>
       </header>
       <main>
-        <div className={'room ' + (catalog ? 'hidden' : '')}>
+        <div className={'room ' + (catalog && !onScreen ? 'hidden' : '') + (mac ? ' atDesk' : '')}>
           <canvas ref={canvas} aria-label="Interactive reading room" />
           {!ready && (
             <div className="loading">
@@ -320,16 +409,17 @@ function App() {
           {tip && !detail && !popup && (
             <div
               className="tip"
+              role="tooltip"
               style={{
                 left: Math.max(116, Math.min(innerWidth - 116, tip.x)),
-                top: tip.y < 160 ? tip.y + 90 : tip.y - 14,
+                top: tip.y < 182 ? tip.y + 108 : tip.y - 16,
               }}
             >
               {tip.text}
               <small>{tip.sub}</small>
             </div>
           )}
-          {!detail && ready && (
+          {!detail && ready && !mac && (
             <>
               {pages > 1 && !toss && (
                 <div className="pages bar">
@@ -414,7 +504,7 @@ function App() {
                       Drag to orbit <i /> Scroll to zoom
                     </div>
                   )}
-                  <div className="dock bar">
+                  <div className={shelf ? 'dock bar focused' : 'dock bar'}>
                     {shelf ? (
                       <>
                         <button onClick={() => engine.current?.switchTo('Orbit')}>
@@ -425,18 +515,22 @@ function App() {
                         <button title="Previous shelf" onClick={() => navRow(-1)}>
                           <ChevronLeft />
                         </button>
-                        <button onClick={() => panel('shelves')}>{rows[row]?.[0]?.category}</button>
+                        <button onClick={() => panel('shelves')}>
+                          <TopicIcon topic={rows[row][0].category} />
+                          {rows[row][0].category}
+                        </button>
                         <button title="Next shelf" onClick={() => navRow(1)}>
                           <ChevronRight />
                         </button>
                       </>
                     ) : (
                       <>
-                        <button className={orbit ? 'active' : ''} onClick={home}>
+                        <button aria-pressed={orbit} className={orbit ? 'active' : ''} onClick={home}>
                           <Orbit />
                           Orbit
                         </button>
                         <button
+                          aria-pressed={walk}
                           className={walk ? 'active' : ''}
                           onClick={() => {
                             home()
@@ -487,18 +581,31 @@ function App() {
             </>
           )}
         </div>
-        {catalog && (
-          <section className="catalog" inert={!!detail || !!popup}>
+
+        {catalog && (!onScreen || screen) && (
+          <section
+            className={onScreen ? 'catalog desktop' : 'catalog'}
+            style={onScreen ? screen : undefined}
+            inert={!!detail || !!popup}
+          >
             {error && <p>3D is unavailable. Enable WebGL in your browser to open the room.</p>}
             <div className="heading">
               <h1>Catalogue</h1>
-              <span>{results.length} books</span>
+              <span>
+                {results.length} {results.length === 1 ? 'book' : 'books'}
+              </span>
+              {!onScreen && ready && (
+                <button className="macSwitch" onClick={() => (mac ? expand(false) : enterMac())}>
+                  <Monitor />
+                  iMac view
+                </button>
+              )}
               <button className="primary" disabled={!books.length} onClick={() => open(random())}>
                 <Shuffle />
                 Surprise me
               </button>
             </div>
-            <div className="filters">
+            <div className={filtersOpen ? 'filters opened' : 'filters'}>
               <label>
                 <Search />
                 <input
@@ -507,21 +614,37 @@ function App() {
                   onChange={(e) => search(e.target.value)}
                 />
               </label>
-              <select aria-label="Topic" value={topic} onChange={(e) => filter(e.target.value)}>
-                <option value="">All topics</option>
-                {topics.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              <select aria-label="Reading status" value={status} onChange={(e) => show(e.target.value)}>
-                <option value="">All statuses</option>
-                {statuses.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              <button className={fav ? 'active' : ''} onClick={() => like(!fav)}>
+
+              <button
+                className={'filterToggle' + (topic || status || fav ? ' active' : '')}
+                aria-label="Filters"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen(!filtersOpen)}
+              >
+                <SlidersHorizontal />
+              </button>
+              <FilterSelect
+                label="Topic"
+                placeholder="All topics"
+                options={topics}
+                value={topic}
+                change={filter}
+              />
+              <FilterSelect
+                label="Reading status"
+                placeholder="All statuses"
+                options={statuses}
+                value={status}
+                change={show}
+              />
+              <button
+                aria-label="Favorites"
+                aria-pressed={fav}
+                className={fav ? 'active' : ''}
+                onClick={() => like(!fav)}
+              >
                 <Heart />
-                Favorites
+                <span>Favorites</span>
               </button>
             </div>
             <div className="grid">
@@ -540,7 +663,7 @@ function App() {
             {!results.length && (
               <center>
                 <p>No matching books</p>
-                <button className="primary" onClick={() => catalogue()}>
+                <button className="primary" onClick={() => clearFilters()}>
                   Clear filters
                 </button>
               </center>
@@ -554,7 +677,18 @@ function App() {
               if (e.currentTarget === e.target) close()
             }}
           >
-            {!catalog && <span className="rotate">Drag to rotate the book</span>}
+            {!catalog && (
+              <button
+                className="rotate"
+                onClick={() => {
+                  engine.current?.flip(!flipped)
+                  flip(!flipped)
+                }}
+              >
+                <RotateCcw />
+                {flipped ? 'Front cover' : 'Back cover'}
+              </button>
+            )}
             <div className="card" role="dialog" aria-label="Book details">
               <div className="top">
                 <span>{detail.category}</span>
@@ -569,6 +703,13 @@ function App() {
                 {detail.author}
                 {detail.publisher && <> &middot; {detail.publisher}</>}
               </p>
+              {detail.pages && (
+                <p className="size">
+                  {detail.pages} pages &middot; {detail.hardcover ? 'Hardcover' : 'Paperback'} &middot;{' '}
+                  {detail.thicknessMm ? '' : 'Approx. '}
+                  {thickness(detail)} mm thick
+                </p>
+              )}
               {detail.location && (
                 <p>
                   <MapPin />
@@ -631,7 +772,7 @@ function App() {
                   </label>
                   {matches.map((b) => (
                     <button className="line" key={b.id} onClick={() => open(b)}>
-                      <i style={{ background: color(b) }} />
+                      {b.cover ? <img src={b.cover} alt="" /> : <i style={{ background: color(b) }} />}
                       <span>
                         {b.title}
                         <small>
@@ -654,11 +795,11 @@ function App() {
                       engine.current?.focus(j)
                     }}
                   >
-                    <LibraryBig />
+                    <TopicIcon topic={r[0].category} />
                     <span>
                       {r[0].category}
                       <small>
-                        {r.length} books · Shelf {j + 1}
+                        {r.length} {r.length === 1 ? 'book' : 'books'} · Shelf {j + 1}
                       </small>
                     </span>
                     <ChevronRight />
@@ -699,11 +840,12 @@ function App() {
                   <h3>Browse books</h3>
                   <p>
                     Hover over a spine or tap a shelf to move closer. Drag across the shelf and select a book
-                    to inspect it. A red ribbon marks a book in progress. Use Esc to step back.
+                    to inspect it. Drag to rotate it or choose Back cover. A red ribbon marks a book in
+                    progress. Use Esc to step back.
                   </p>
                   <h3>Try the furniture</h3>
                   <p>
-                    Click the lamp for night mode, the computer for the catalogue, the armchair for current
+                    Click the lamp for night mode, the iMac to browse on its screen, the armchair for current
                     reads or the coffee table for a surprise.
                   </p>
                   <h3>Your collection</h3>

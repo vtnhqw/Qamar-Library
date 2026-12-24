@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 
 const books = JSON.parse(readFileSync(new URL('./books.json', import.meta.url), 'utf8'))
 assert.equal(new Set(books.map((b) => b.id)).size, books.length, 'Duplicate book ids')
@@ -9,6 +9,11 @@ assert.ok(
   books.length && books.every((b) => b.id && b.category && b.title && b.author),
   'Incomplete book records',
 )
+for (const b of books) {
+  for (const image of [b.cover, b.backCover]) {
+    if (image?.startsWith('/covers/')) assert.ok(existsSync('public' + image), 'Missing ' + image)
+  }
+}
 const sample = books.at(-1)
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
@@ -20,6 +25,11 @@ try {
   const p = await browser.newPage({ viewport: { width: 980, height: 660 }, reducedMotion: 'reduce' })
   p.setDefaultTimeout(75000)
   const errors = []
+  const requests = new Set()
+  p.on('request', (req) => requests.add(new URL(req.url()).pathname))
+  p.on('response', (res) => {
+    if (res.status() >= 400) errors.push(res.status() + ' ' + res.url())
+  })
   p.on('pageerror', (e) => errors.push(e.message))
   const button = (name) => p.getByRole('button', { name, exact: true }).first()
   const click = async (name) => {
@@ -27,9 +37,38 @@ try {
   }
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.dock').waitFor()
+  assert.ok(
+    books.every((b) => !b.backCover || !requests.has(b.backCover)),
+    'Rear photos loaded before inspection',
+  )
   await click('Catalogue')
   assert.equal(await p.locator('article').count(), books.length)
+  await click('iMac view')
+  const desktop = p.locator('.desktop')
+  await desktop.waitFor()
+  const topic = p.getByLabel('Topic', { exact: true })
+  await topic.selectOption(sample.category)
+  assert.equal(await p.locator('article').count(), books.filter((b) => b.category === sample.category).length)
+  await p.locator('.filters input').fill('no matching book 3940')
+  await click('Clear filters')
+  assert.equal(await desktop.count(), 1)
+  await p.getByLabel('Reading status', { exact: true }).selectOption('Unread')
+  await click('Full catalogue')
+  assert.equal(await desktop.count(), 0)
+  assert.equal(await p.getByLabel('Reading status', { exact: true }).inputValue(), 'Unread')
+  await p.getByLabel('Reading status', { exact: true }).selectOption('')
   await p.locator('.filters input').fill(sample.title)
+  await click('iMac view')
+  await desktop.waitFor()
+  assert.equal(await p.locator('.filters input').inputValue(), sample.title)
+  assert.equal(await p.locator('.catalog').count(), 1)
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.waitForFunction(() => document.querySelector('.desktop')?.clientWidth < 390)
+  await click('Filters')
+  assert.ok(await topic.isVisible())
+  await click('Full catalogue')
+  await p.setViewportSize({ width: 980, height: 660 })
+  console.log('iMac filters, full catalogue and resizing passed')
   await p.locator('article').last().locator('.item').click()
   await click('Reading')
   await p.locator('.card .top button').first().click()
@@ -66,15 +105,22 @@ try {
   console.log('Browser persistence passed')
   await click('3D Room')
   await click('Shelves')
+  assert.ok((await p.locator('.topicIcon').count()) >= new Set(books.map((b) => b.category)).size)
   await p.locator('.line').first().click()
   const firstTopic = books.filter((b) => b.category === books[0].category)
   if (firstTopic.length <= 3) {
     await button(books[0].category).waitFor()
-    await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await p.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
     await p.mouse.click(firstTopic.length === 2 ? 82 : 195, 466)
-    await p.locator('.card').waitFor({timeout:15000})
+    await p.locator('.card').waitFor({ timeout: 15000 })
     const selectedTitle = await p.locator('.card h2').innerText()
     assert.ok(firstTopic.some((b) => b.title === selectedTitle))
+    const rear = firstTopic.find((b) => b.title === selectedTitle)?.backCover
+    await click('Back cover')
+    if (rear) assert.ok(requests.has(rear), 'Missing rear photo request')
+    await click('Front cover')
   }
   assert.deepEqual(errors, [])
   console.log('Mobile navigation passed')

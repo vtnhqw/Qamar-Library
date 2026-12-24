@@ -1,0 +1,355 @@
+.line .topicIcon {
+  color: var(--main);
+  background: color-mix(in srgb, var(--main) 10%, transparent);
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 12px;
+}
+.selectField {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.catalog .filters .selectField select {
+  appearance: none;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 36px 0 14px;
+  text-overflow: ellipsis;
+}
+.selectField svg {
+  position: absolute;
+  right: 12px;
+  width: 16px;
+  pointer-events: none;
+  color: var(--muted);
+}
+.filters .filterToggle {
+  display: none;
+}
+.macSwitch {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.heading .macSwitch + .primary {
+  margin-left: 0;
+}
+.atDesk {
+  pointer-events: none;
+}
+.atDesk:after {
+  display: none;
+}
+/* Positioned in CSS pixels from the four corners of the 3D display. */
+.desktop {
+  position: absolute;
+  background: var(--base);
+  padding: 0;
+  border-radius: 2px;
+  container-type: inline-size;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.desktop .heading {
+  margin: 0;
+  padding: 2.3cqw 3cqw 1.7cqw;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.desktop .heading h1 {
+  font-size: clamp(18px, 3.5cqw, 36px);
+  letter-spacing: -0.045em;
+}
+.desktop .heading span {
+  font-size: 13px;
+  padding: 0;
+}
+.desktop .heading button {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.desktop .filters {
+  padding: 0 3cqw;
+  margin: 0 0 2.1cqw;
+  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.desktop .filters :is(button, label, select) {
+  min-width: 0;
+  min-height: clamp(36px, 4.8cqw, 46px);
+  font-size: clamp(12px, 1.65cqw, 15px);
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.desktop .filters label {
+  grid-column: auto;
+}
+.desktop .grid {
+  padding: 0 3cqw 2.5cqw;
+  gap: 1.8cqw;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.desktop .jacket {
+  height: 22cqw;
+  margin-bottom: 1cqw;
+  border-radius: 12px;
+}
+.desktop .cover {
+  height: 18cqw;
+  width: 12cqw;
+  scale: 1;
+}
+.desktop .item > b {
+  font-size: clamp(13px, 1.7cqw, 17px);
+}
+.desktop .item small {
+  font-size: clamp(12px, 1.5cqw, 14px);
+  padding-bottom: 10px;
+}
+.desktop .item > span {
+  font-size: 12px;
+}
+@container (min-width:590px) and (max-width:680px) {
+  .desktop .heading {
+    padding: 1.5cqw 3cqw 1cqw;
+  }
+  .desktop .filters {
+    gap: 5px;
+    margin-bottom: 1.5cqw;
+  }
+  .desktop .filters :is(button, label) {
+    padding: 0 8px;
+  }
+  .desktop .item > b {
+    font-size: 12px;
+  }
+  .desktop .item small {
+    font-size: 11px;
+    padding-bottom: 8px;
+  }
+  .desktop .item > span {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .desktop article .round {
+    min-height: 30px;
+    width: 30px;
+  }
+}
+@container (max-width:589px) {
+  .desktop .filters {
+    grid-template-columns: 1fr auto;
+  }
+  .desktop .filters .filterToggle {
+    display: flex;
+  }
+  .desktop .filters:not(.opened) :is(.selectField, button:not(.filterToggle)) {
+    display: none;
+  }
+  .desktop .filters.opened {
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr) auto;
+  }
+  .desktop .filters.opened label {
+    grid-column: span 2;
+  }
+  .desktop .filters.opened .filterToggle {
+    justify-self: end;
+  }
+  .desktop .filters button[aria-label='Favorites'] span {
+    display: none;
+  }
+  .desktop .filters button[aria-label='Favorites'] {
+    width: 40px;
+  }
+  .catalog.desktop .filters .selectField select {
+    padding: 0 23px 0 7px;
+  }
+  .desktop .selectField svg {
+    right: 5px;
+  }
+  .desktop .heading span {
+    display: none;
+  }
+  .desktop .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .desktop .cover {
+    height: 28cqw;
+    width: 18.5cqw;
+  }
+  .desktop .jacket {
+    height: 33cqw;
+  }
+}
+@container (max-width:500px) {
+  .desktop .heading {
+    padding: 1.7cqw 3cqw;
+  }
+  .desktop .heading button {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 0 10px;
+  }
+  .desktop .grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .desktop .item {
+    display: grid;
+    grid-template-columns: 49px minmax(0, 1fr);
+    gap: 1px 10px;
+    padding: 6px 42px 6px 7px;
+    background: var(--paper);
+    border-radius: 10px;
+  }
+  .desktop .item > b {
+    align-self: end;
+  }
+  .desktop .item small {
+    margin: 0;
+    padding: 0;
+    line-height: 1.25;
+  }
+  .desktop .item > span {
+    justify-self: start;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+  .desktop .jacket {
+    grid-row: 1/4;
+    height: 68px;
+    margin: 0;
+    border: 0;
+  }
+  .desktop .cover {
+    height: 63px;
+    width: 42px;
+  }
+  .desktop article .round {
+    right: 6px;
+    bottom: calc(50% - 16px);
+    width: 32px;
+    min-height: 32px;
+  }
+  .desktop .filters {
+    gap: 5px;
+  }
+  .desktop .filters button {
+    padding: 0 6px;
+  }
+}
+
+.rotate {
+  background: #171920e8;
+  color: white;
+  pointer-events: auto;
+  min-height: 44px;
+  gap: 9px;
+}
+.rotate:hover {
+  background: #282b36;
+}
+.rotate:active {
+  transform: translateX(-50%) scale(0.97);
+}
+.size {
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.dock.focused {
+  width: max-content;
+  max-width: calc(100% - 20px);
+}
+.dock.focused button:nth-child(4) {
+  white-space: normal;
+  max-width: min(220px, 39vw);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 740px) {
+  .heading:not(.desktop .heading) {
+    flex-wrap: wrap;
+  }
+  .heading .macSwitch,
+  .heading .macSwitch + .primary {
+    font-size: 13px;
+    flex: 1;
+    padding: 0 8px;
+  }
+  .heading:has(.macSwitch) h1 {
+    width: 100%;
+  }
+  .dock.focused button:nth-child(4) {
+    flex-direction: row;
+    max-width: 37vw;
+  }
+  .controls {
+    flex-direction: row;
+    bottom: 85px;
+    right: 12px;
+  }
+  .controls em {
+    width: 1px;
+    height: 20px;
+  }
+  .room:has(.pad) .controls {
+    bottom: 194px;
+    flex-direction: column;
+  }
+  .room:has(.pad) .controls em {
+    width: 20px;
+    height: 1px;
+  }
+  .rotate {
+    bottom: auto;
+    top: 2%;
+    padding: 6px 12px;
+    min-height: 38px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .rotate {
+    display: flex;
+    left: 25%;
+    bottom: 4%;
+    top: auto;
+  }
+
+  .room:has(.pad) .controls,
+  .controls {
+    bottom: 63px;
+    flex-direction: row;
+  }
+}
+@media (max-height: 420px) {
+  .rotate {
+    font-size: 12px;
+    min-height: 30px;
+  }
+}
+@media (max-width: 740px) {
+  .catalog .filters .selectField select {
+    padding: 0 23px 0 8px;
+  }
+  .selectField svg {
+    right: 6px;
+  }
+
+  article .round {
+    width: 36px;
+    min-height: 36px;
+  }
+  .dock .topicIcon {
+    display: none;
+  }
+}

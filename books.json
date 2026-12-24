@@ -4,28 +4,96 @@
     "title": "Atomic Habits",
     "author": "James Clear",
     "category": "Personal Growth",
-    "spineColor": "#F1DEAD"
+    "spineColor": "#e8d9bf",
+    "cover": "/covers/atomic.jpg",
+    "pages": 320,
+    "isbn": "9780735211292",
+    "hardcover": true,
+    "heightMm": 229,
+    "widthMm": 152,
+    "backCover": "/covers/atomic-back.jpg",
+    "corners": [
+      0.214,
+      0.074,
+      0.859,
+      0.08,
+      0.107,
+      0.886,
+      0.981,
+      0.889
+    ]
   },
   {
     "id": "think-like-a-monk",
     "title": "Think Like a Monk",
     "author": "Jay Shetty",
     "category": "Personal Growth",
-    "spineColor": "#23626C"
+    "spineColor": "#204d83",
+    "cover": "/covers/monk.jpg",
+    "pages": 352,
+    "isbn": "9781982134488",
+    "hardcover": true,
+    "heightMm": 229,
+    "widthMm": 152,
+    "backCover": "/covers/monk-back.jpg",
+    "corners": [
+      0.219,
+      0.075,
+      0.775,
+      0.074,
+      0.224,
+      0.925,
+      0.774,
+      0.923
+    ]
   },
   {
     "id": "money-in-stocks",
     "title": "How to Make Money in Stocks",
     "author": "William J. O'Neil",
     "category": "Investing",
-    "spineColor": "#345887"
+    "spineColor": "#dc6929",
+    "cover": "/covers/stocks.jpg",
+    "pages": 464,
+    "isbn": "9780071614139",
+    "hardcover": false,
+    "heightMm": 229,
+    "widthMm": 152,
+    "backCover": "/covers/stocks-back.jpg",
+    "corners": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      1
+    ]
   },
   {
     "id": "steve-jobs",
     "title": "Steve Jobs",
     "author": "Walter Isaacson",
     "category": "Biography",
-    "spineColor": "#F2EDE1"
+    "spineColor": "#efede8",
+    "cover": "/covers/jobs.jpg",
+    "pages": 656,
+    "isbn": "9781451648539",
+    "hardcover": true,
+    "heightMm": 235,
+    "widthMm": 156,
+    "backCover": "/covers/jobs-back.jpg",
+    "corners": [
+      0.103,
+      0.075,
+      0.856,
+      0.077,
+      0.103,
+      0.94,
+      0.856,
+      0.94
+    ]
   },
   {
     "id": "tim-cook",
@@ -33,6 +101,23 @@
     "author": "Leander Kahney",
     "category": "Biography",
     "publisher": "Penguin",
-    "spineColor": "#383945"
+    "spineColor": "#202024",
+    "cover": "/covers/cook.jpg",
+    "pages": 320,
+    "isbn": "9780241348222",
+    "hardcover": false,
+    "heightMm": 198,
+    "widthMm": 129,
+    "backCover": "/covers/cook-back.webp",
+    "corners": [
+      0.399,
+      0.112,
+      0.674,
+      0.132,
+      0.408,
+      0.886,
+      0.684,
+      0.772
+    ]
   }
 ]

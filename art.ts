@@ -126,54 +126,30 @@ export function rug(c: C) {
   }
   grain(c, 68000)
 }
-export function poster(c: C) {
-  c.fillStyle = '#f9e9bd'
-  c.fillRect(0, 0, 480, 620)
-  c.save()
-  c.beginPath()
-  c.roundRect(36, 38, 408, 480, [204, 204, 0, 0])
-  c.clip()
-  c.fillStyle = '#f6cf86'
-  c.fillRect(0, 0, 480, 620)
-  c.fillStyle = '#e85e2e'
-  c.beginPath()
-  c.arc(273, 196, 80, 0, 7)
-  c.fill()
-  ;['#dd8344', '#b44826', '#5c7961', '#214947'].forEach((col, i) => {
-    c.fillStyle = col
-    c.beginPath()
-    c.moveTo(0, 610)
-    for (let x = 0; x < 485; x++)
-      c.lineTo(x, 286 + 58 * i + 49 * Math.sin(x / 107 + i * 2) + 12 * Math.sin(x / 40 + i))
-    c.lineTo(480, 610)
-    c.fill()
+
+export function quotation(author: string, lines: string[], paper: string, ink: string) {
+  return paint(768, 990, (c) => {
+    c.fillStyle = paper
+    c.fillRect(0, 0, 768, 990)
+    c.strokeStyle = c.fillStyle = '#b68c4f'
+    c.lineWidth = 4
+    c.strokeRect(31, 31, 706, 928)
+    c.textAlign = 'center'
+    c.font = 'bold 215px Georgia'
+    c.fillText('“', 384, 263)
+    c.fillRect(321, 772, 126, 5)
+    c.fillStyle = ink
+    c.font = 'bold 92px Georgia'
+    const max = Math.max(...lines.map((t) => c.measureText(t).width))
+    c.font = 'bold ' + Math.min(92, (92 * 635) / max) + 'px Georgia'
+    lines.forEach((line, i) => c.fillText(line, 384, 516 + (i - (lines.length - 1) / 2) * 102))
+    c.font = 'bold 41px Arial'
+    c.letterSpacing = '4px'
+    c.fillText(author.toUpperCase(), 384, 867, 610)
+    grain(c, 13000)
   })
-  c.restore()
-  c.fillStyle = '#24403c'
-  c.font = 'bold 36px Georgia'
-  c.textAlign = 'center'
-  c.fillText('A T L A S', 240, 579)
-  grain(c)
 }
-export function sceneOutside(c: C) {
-  const g = c.createLinearGradient(0, 0, 0, 768)
-  g.addColorStop(0, '#8bceef')
-  g.addColorStop(0.6, '#fffae5')
-  g.addColorStop(1, '#d2d998')
-  c.fillStyle = g
-  c.fillRect(0, 0, 768, 768)
-  const r = rand(98)
-  for (let i = 0; i < 5; i++) {
-    c.fillStyle = ['#fffef4', '#c4d6ae', '#8bb78a', '#689875', '#4f8059'][i]
-    for (let j = 0; j < 60; j++) {
-      let x = r() * 768,
-        y = i === 0 ? 180 + Math.sin(x / 132) * 43 : 360 + i * 78 + Math.sin(x / 119 + i) * 66 + r() * 70
-      c.beginPath()
-      c.arc(x, y, 18 + r() * 56, 0, 7)
-      c.fill()
-    }
-  }
-}
+
 export function spine(b: Book) {
   return paint(128, 512, (c) => {
     const h = seed(b)
@@ -211,6 +187,31 @@ export function spine(b: Book) {
     grain(c, 1100)
   })
 }
+// Sample the four book corners in a rear-jacket photo. Coordinates are
+// normalized top-left, top-right, bottom-left, bottom-right.
+export function rearJacket(b: Book, width: number, height: number, onLoad: () => void) {
+  const geometry = new T.PlaneGeometry(width, height, 18, 18)
+  const uv = geometry.getAttribute('uv')
+  const [ax, ay, bx, by, cx, cy, dx, dy] = b.corners ?? [0, 0, 1, 0, 0, 1, 1, 1]
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i),
+      v = 1 - uv.getY(i)
+    const mix = T.MathUtils.lerp
+    uv.setXY(i, mix(mix(ax, bx, u), mix(cx, dx, u), v), 1 - mix(mix(ay, by, u), mix(cy, dy, u), v))
+  }
+  const mat = new T.MeshLambertMaterial({ color: color(b) })
+  new T.TextureLoader().load(b.backCover!, (texture) => {
+    texture.colorSpace = T.SRGBColorSpace
+    texture.anisotropy = 8
+    mat.map = texture
+    mat.color.set(0xffffff)
+    mat.needsUpdate = true
+    onLoad()
+  })
+  const rear = new T.Mesh(geometry, mat)
+  rear.rotation.y = -Math.PI / 2
+  return rear
+}
 export function cover(b: Book, onLoad: () => void) {
   const mat = paint(384, 560, (c) => {
     c.fillStyle = color(b)
@@ -247,6 +248,7 @@ export function cover(b: Book, onLoad: () => void) {
   if (b.cover) {
     new T.TextureLoader().load(b.cover, (t) => {
       t.colorSpace = T.SRGBColorSpace
+      t.anisotropy = 8
       mat.map?.dispose()
       mat.map = t
       mat.needsUpdate = true

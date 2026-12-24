@@ -1,9 +1,9 @@
 import * as T from 'three'
-import * as C from 'cannon-es'
+import type { paperToss } from './toss'
 import { room, bayX, rowY, shelfZ, binX, binZ } from './room'
-import { spine, cover } from './art'
-import { rows, weight, seed, color, rowOf, type Book } from './library'
-type Mode = 'Orbit' | 'Walk' | 'Shelf' | 'Toss'
+import { spine, cover, rearJacket } from './art'
+import { rows, weight, thickness, seed, color, rowOf, type Book } from './library'
+type Mode = 'Mac' | 'Orbit' | 'Walk' | 'Shelf' | 'Toss'
 type Action = (name: string, value?: any) => void
 const clamp = T.MathUtils.clamp
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -21,8 +21,8 @@ function dispose(o: T.Object3D) {
 const labels: Record<string, string> = {
   lamp: 'Toggle lighting',
   banker: 'Toggle lighting',
-  clock: 'Toggle lighting',
-  pc: 'Open catalogue',
+  clock: 'Local time',
+  pc: 'Use iMac',
   chair: 'Currently reading',
   bin: 'Play Paper Toss',
   table: 'Surprise me',
@@ -30,16 +30,16 @@ const labels: Record<string, string> = {
 export function build(el: HTMLCanvasElement, send: Action) {
   const renderer = new T.WebGLRenderer({ canvas: el, antialias: true, alpha: false })
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.025, 32)
-  const env = room(scene)
+
   const gl = renderer.getContext(),
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
     debug && /SwiftShader|llvmpipe|Basic Render Driver/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  if (software) env.sun.shadow.mapSize.set(1024, 1024)
+  const env = room(scene, renderer, !!software || innerWidth<700, () => {dirty=true})
   const ray = new T.Raycaster(),
     pointer = new T.Vector2()
   let width = 1,
@@ -74,8 +74,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
     props = Object.values(env.actions)
   for (const [action, p] of Object.entries(env.actions)) p.userData.action = action
   // Put the first topics at eye level, then fill the remaining rows.
+  const slotOrder = [5, 1, 9, 6, 2, 10, 4, 0, 8, 7, 3, 11]
   function shelfPosition(index: number) {
-    const slot = [5, 1, 9, 6, 2, 10, 4, 0, 8, 7, 3, 11][index % 12]
+    const slot = slotOrder[index % 12]
     return { x: bayX(Math.floor(slot / 4)), y: rowY(slot % 4) }
   }
   function load(n: number) {
@@ -85,32 +86,69 @@ export function build(el: HTMLCanvasElement, send: Action) {
     library.clear()
     objects.clear()
     boxes.length = 0
+    env.ornaments.forEach((o) => (o.visible = true))
     rows.slice(n * 12, n * 12 + 12).forEach((list, index) => {
+      env.ornaments[slotOrder[index]].visible = false
       const { x, y } = shelfPosition(index)
-      const total = list.reduce((s, b) => s + weight(b), 0)
       const display = list.length <= 3
-      let left = x - (Math.min(total * 0.123, 1.155) + (list.length - 1) * 0.0028) / 2
+      const sizes = list.map((b) => {
+        const h = b.heightMm
+          ? Math.min(0.41, b.heightMm * 0.00172)
+          : display
+            ? 0.408
+            : 0.307 + (seed(b) % 120) * 0.00098
+        const d =
+          b.widthMm && b.heightMm
+            ? (h * b.widthMm) / b.heightMm
+            : display
+              ? 0.288
+              : 0.282 + (seed(b) % 50) / 1000
+        const mm = thickness(b)
+        const w = mm ? Math.max(0.012, (mm * h) / (b.heightMm || 229)) : weight(b) * 0.061
+        return { h, d, w }
+      })
+      const total = sizes.reduce((s, b) => s + b.w, 0)
+      const fit = Math.min(1, 1.155 / total)
+      let left = x - (total * fit + (list.length - 1) * 0.0028) / 2
       list.forEach((b, i) => {
-        const w = weight(b) * Math.min(0.123, 1.155 / total),
-          h = display ? 0.408 : 0.307 + (seed(b) % 120) * 0.00098,
-          d = display ? 0.288 : 0.282 + (seed(b) % 50) / 1000
+        const { h, d } = sizes[i],
+          w = sizes[i].w * fit
         const o = new T.Group(),
           cloth = new T.MeshLambertMaterial({ color: color(b) }),
           paper = new T.MeshLambertMaterial({ color: 0xfbe8c8 })
-        const m = new T.Mesh(new T.BoxGeometry(w - 0.003, h, d), [
+        const board = Math.min(w * 0.22, b.hardcover ? 0.0045 : 0.0018)
+        const m = new T.Mesh(new T.BoxGeometry(board, h, d), [
           display
             ? cover(b, () => {
                 dirty = true
               })
             : cloth,
           cloth,
-          paper,
-          paper,
-          spine(b),
-          paper,
+          cloth,
+          cloth,
+          cloth,
+          cloth,
         ])
+        m.position.x = (w - board) / 2
         m.castShadow = m.receiveShadow = true
         o.add(m)
+        const back = new T.Mesh(new T.BoxGeometry(board, h, d), cloth)
+        back.position.x = -w + board
+        m.add(back)
+        const paperBlock = new T.Mesh(new T.BoxGeometry(w - 2 * board, h - 0.007, d - 0.008), paper)
+        paperBlock.position.x = -m.position.x
+        m.add(paperBlock)
+        const binding = new T.Mesh(new T.BoxGeometry(w + 0.0005, h, 0.004), [
+          cloth,
+          cloth,
+          cloth,
+          cloth,
+          spine(b),
+          cloth,
+        ])
+        binding.position.set(-m.position.x, 0, d / 2 - 0.001)
+        m.add(binding)
+
         const ribbon = new T.Mesh(
           new T.BoxGeometry(0.022, 0.091, 0.007),
           new T.MeshLambertMaterial({ color: '#df341b' }),
@@ -152,30 +190,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
     shadow = dirty = true
   }
   load(0)
-  const world = new C.World({ gravity: new C.Vec3(0, -9.82, 0) })
-  world.defaultContactMaterial.restitution = 0.37
-  function fixed(x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
-    const body = new C.Body({
-      mass: 0,
-      shape: new C.Box(new C.Vec3(w / 2, h / 2, d / 2)),
-      position: new C.Vec3(x, y, z),
-    })
-    body.quaternion.setFromEuler(0, a, 0)
-    world.addBody(body)
-  }
-  fixed(0, -0.044, 0, 10, 0.1, 12)
-  fixed(binX, 0.03, binZ, 0.34, 0.045, 0.34)
-  fixed(2.7, 0.91, -1.34, 2.18, 0.108, 1.02)
-  fixed(4.04, 1.6, 0, 0.1, 4, 8)
-  fixed(0, 1.6, -2.25, 9, 4, 0.1)
-  for (let i = 0; i < 20; i++) {
-    const a = (Math.PI * i) / 10
-    for (let j = 0; j < 3; j++) {
-      const radius = 0.19 + j * 0.032
-      fixed(binX + radius * Math.sin(a), 0.08 + 0.16 * j, binZ + radius * Math.cos(a), 0.09, 0.165, 0.026, a)
-    }
-  }
-  const body = new C.Body({ mass: 0.09, shape: new C.Sphere(0.067), linearDamping: 0.045 })
+  let physics: ReturnType<typeof paperToss> | undefined
   const ball = new T.Mesh(
     new T.IcosahedronGeometry(0.069, 1),
     new T.MeshStandardMaterial({ color: 0xfff7df, flatShading: true }),
@@ -192,7 +207,6 @@ export function build(el: HTMLCanvasElement, send: Action) {
   let shot = -1,
     scored = false
   function resetBall() {
-    if (body.world) world.removeBody(body)
     shot = -1
     scored = false
     ball.visible = mode === 'Toss'
@@ -200,14 +214,21 @@ export function build(el: HTMLCanvasElement, send: Action) {
     send('aim', null)
     dirty = shadow = true
   }
-  function toss(dx: number, dy: number) {
+  async function toss(dx: number, dy: number) {
     if (shot >= 0 || dy < 16) return
-    body.position.copy(new C.Vec3(2.95, 0.792, 1.67))
-    body.velocity.set((dx / height) * 6 + 0.122, 1.68 + (dy / height) * 4, -1.82 - (dy / height) * 2.55)
-    body.angularVelocity.set(-7, 4, 2)
-    world.addBody(body)
+    const scale = height
+    if (!physics) {
+      try {
+        const { paperToss } = await import('./toss')
+        if (mode !== 'Toss' || abort.signal.aborted || shot >= 0) return
+        physics = paperToss(binX, binZ)
+      } catch {
+        send('notice', 'Paper Toss could not load. Try again.')
+        return
+      }
+    }
+    physics.launch(dx / scale, dy / scale)
     shot = 0
-    send('aim', null)
     send('throw')
   }
   function showTip(o: T.Object3D | null, e?: PointerEvent) {
@@ -223,7 +244,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
       x: e.clientX,
       y: e.clientY,
       text: book?.title || labels[action] || rows[row]?.[0]?.category,
-      sub: book?.author,
+      sub:
+        action === 'clock'
+          ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : book?.author,
     })
   }
   function pick(e: PointerEvent) {
@@ -239,8 +263,11 @@ export function build(el: HTMLCanvasElement, send: Action) {
     }
     return null
   }
+  let macReady = false
   function switchTo(m: Mode) {
     mode = m
+    env.screen.visible = true
+    macReady = false
     keys.clear()
     pointers.clear()
     showTip(null)
@@ -276,13 +303,26 @@ export function build(el: HTMLCanvasElement, send: Action) {
       })
       o.userData.cover = true
     }
+    if (b.backCover && !o.userData.rear) {
+      const front = o.children[0]
+      const { d, h, w } = o.userData
+      const rear = rearJacket(b, d, h, () => {
+        dirty = true
+      })
+      rear.position.x = -w / 2 - front.position.x - 0.0006
+      front.add(rear)
+      o.userData.rear = true
+    }
     selected = o
+    o.userData.returning = false
+    o.children[0].castShadow = false
     bookYaw = bookPitch = 0
     dirty = shadow = true
     showTip(null)
   }
   function close() {
     if (selected) {
+      selected.userData.returning = true
       selected = null
       dirty = shadow = true
     }
@@ -398,13 +438,14 @@ export function build(el: HTMLCanvasElement, send: Action) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!(e.target instanceof HTMLInputElement) && mode === 'Walk') key(e.key.toLowerCase(), true)
+      if (!document.querySelector('[role=dialog]') && mode === 'Walk') key(e.key.toLowerCase(), true)
     },
     opts,
   )
   window.addEventListener('keyup', (e) => key(e.key.toLowerCase(), false), opts)
   window.addEventListener('blur', () => keys.clear(), opts)
   function resize() {
+    macReady = false
     width = el.clientWidth
     height = el.clientHeight
     if (!width || !height) return
@@ -420,7 +461,18 @@ export function build(el: HTMLCanvasElement, send: Action) {
     raf = 0,
     first = true
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let lastSecond = -1
   function tick(now: number) {
+    const second = Math.floor(Date.now() / 1000)
+    if (
+      second !== lastSecond &&
+      document.visibilityState === 'visible' &&
+      !el.parentElement?.classList.contains('hidden')
+    ) {
+      env.updateClock(new Date())
+      lastSecond = second
+      if (mode === 'Orbit' || mode === 'Walk') dirty = true
+    }
     raf = requestAnimationFrame(tick)
     if (!width || !height || (!dirty && !keys.size && shot < 0)) {
       time = now
@@ -429,7 +481,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
     const dt = clamp((now - time) / 1000, 0.001, shot < 0 ? 0.1 : 0.15)
     time = now
     dirty = false
-    const t = first || reduced ? 1 : 1 - Math.exp(-dt * 8)
+    const t =
+      first || reduced || (mode === 'Mac' && !env.screen.visible && !macReady)
+        ? 1
+        : 1 - Math.exp(-dt * (mode === 'Mac' ? 5.8 : 8))
     if (mode === 'Walk' && !selected && keys.size) {
       const pressed = (k: string) => +keys.has(k)
       const v = vec(pressed('d') - pressed('a'), 0, pressed('s') - pressed('w'))
@@ -438,24 +493,43 @@ export function build(el: HTMLCanvasElement, send: Action) {
         .multiplyScalar(dt * 1.88)
       yaw += (pressed('arrowleft') - pressed('arrowright')) * dt * 1.7
       pitch = clamp(pitch + (pressed('arrowup') - pressed('arrowdown')) * dt, -1.15, 1.05)
-      const valid = (x: number, z: number) =>
-        Math.abs(x) < 3.74 &&
-        z > -1.26 &&
-        z < 5.6 &&
-        !(x < -1.45 && z < 1.43) &&
-        !(x > 1.32 && z < 0.43) &&
-        Math.hypot(x + 1.17, z - 0.163) > 0.58
+      const valid = (x: number, z: number) => {
+        if (Math.abs(x) > 3.72 || z > 5.6 || z < -1.29) return false
+        // Expand each footprint by the walker's clearance, in its own local axes.
+        const outside = (cx: number, cz: number, yaw: number, halfW: number, halfD: number) => {
+          const dx = x - cx,
+            dz = z - cz,
+            c = Math.cos(yaw),
+            s = Math.sin(yaw)
+          return Math.abs(dx * c - dz * s) > halfW + 0.19 || Math.abs(dx * s + dz * c) > halfD + 0.19
+        }
+        return (
+          outside(-2.42, .52, .37, 0.76, 0.64) &&
+          outside(2.689, -1.332, -0.092, 1.09, 0.51) &&
+          Math.hypot(x + 3.38, z + 0.18) > 0.52 &&
+          Math.hypot(x + 2.79, z + 1.23) > 0.53 &&
+          Math.hypot(x - 2.06, z + 0.175) > 0.63 &&
+          Math.hypot(x - binX, z - binZ) > 0.45 &&
+          Math.hypot(x + .96, z - .49) > 0.6
+        )
+      }
       if (valid(walkPos.x + v.x, walkPos.z)) walkPos.x += v.x
       if (valid(walkPos.x, walkPos.z + v.z)) walkPos.z += v.z
     }
     let fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.695 / camera.aspect))))
-    if (mode === 'Orbit') {
+    if (mode === 'Mac') {
+      // Keep the full housing and stand in frame. The lens is parallel to the glass.
+      const frameWidth = Math.min(width * 0.91, height * 1.018)
+      const depth = 2.22
+      fov = T.MathUtils.radToDeg(2 * Math.atan((0.5075 * height) / (depth * frameWidth)))
+      goal.copy(env.screen.localToWorld(vec(0, -0.156, depth)))
+    } else if (mode === 'Orbit') {
       goal.set(
         clamp(distance * Math.sin(yaw), -3.74, 3.74),
-        Math.min(3.3, 2.2 + pitch * distance),
+        clamp(2.2 + pitch * distance, 1.69, 3.27),
         -1.83 + distance * Math.cos(yaw),
       )
-      target.set(-0.095, 1.23, -1.83)
+      target.set(-0.095 + (camera.aspect < 0.95 ? yaw * 3.35 : 0), 1.23, -1.83)
     } else if (mode === 'Walk') {
       goal.copy(walkPos)
       fov = walkFov
@@ -463,14 +537,26 @@ export function build(el: HTMLCanvasElement, send: Action) {
       const x = shelfPosition(row).x + slide,
         y = shelfPosition(row).y + 0.194
       fov = 40
-      goal.set(x, y + 0.06, shelfZ + (clamp(2.09 / camera.aspect, 0.96, 1.54) * distance) / 6.66)
+      goal.set(
+        x,
+        y + 0.06,
+        shelfZ +
+          (clamp(
+            2.09 / camera.aspect,
+            0.96,
+            camera.aspect < 0.85 ? Math.min(2.32, 1.04 / camera.aspect) : 1.54,
+          ) *
+            distance) /
+            6.66,
+      )
       target.set(x, y, shelfZ)
     } else {
       fov = 46
       goal.set(2.95, 1.54, 3.01)
       target.set(2.99, 0.65, 0.21)
     }
-    if (mode === 'Walk') rotation.set(pitch, yaw, 0, 'YXZ')
+    if (mode === 'Mac') rotation.setFromQuaternion(env.screen.getWorldQuaternion(new T.Quaternion()), 'YXZ')
+    else if (mode === 'Walk') rotation.set(pitch, yaw, 0, 'YXZ')
     else rotation.setFromRotationMatrix(new T.Matrix4().lookAt(goal, target, vec(0, 1, 0)))
     const q = new T.Quaternion().setFromEuler(rotation)
     camera.position.lerp(goal, t)
@@ -484,6 +570,31 @@ export function build(el: HTMLCanvasElement, send: Action) {
       Math.abs(camera.fov - fov) > 0.002
     )
       dirty = true
+    if (
+      mode === 'Mac' &&
+      !macReady &&
+      camera.position.distanceTo(goal) < 0.005 &&
+      camera.quaternion.angleTo(q) < 0.002 &&
+      Math.abs(camera.fov - fov) < 0.08
+    ) {
+      // Measure the actual projected display after the camera lands, including on resize.
+      camera.position.copy(goal)
+      camera.quaternion.copy(q)
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      const { width: w, height: h } = env.screen.geometry.parameters
+      const a = env.screen.localToWorld(vec(-w / 2, h / 2)).project(camera)
+      const b = env.screen.localToWorld(vec(w / 2, -h / 2)).project(camera)
+      env.screen.visible = false
+      send('desktop', {
+        left: ((1 + a.x) * width) / 2,
+        top: ((1 - a.y) * height) / 2,
+        width: ((b.x - a.x) * width) / 2,
+        height: ((a.y - b.y) * height) / 2,
+      })
+      macReady = true
+    }
     if (Math.abs(light - night) > 0.001 || first) {
       light = T.MathUtils.lerp(light, night, t)
       env.light(light)
@@ -493,7 +604,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       const resetQ = o.userData.rest as T.Quaternion
       const home = o.userData.home as T.Vector3
       if (o === selected) {
-        const mobile = width < 740,
+        const mobile = width <= 740 && (height > 460 || width < height),
           dist = mode === 'Shelf' || mode === 'Walk' ? 0.26 : 1.1
         const scale = dist * Math.tan((camera.fov * Math.PI) / 360) * 2
         const pos = camera.localToWorld(
@@ -523,6 +634,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
           Math.abs(o.position.z - z) < 0.0001 &&
           Math.abs(o.scale.x - 1) < 0.0001 &&
           o.position.distanceToSquared(home) < 0.00000001 &&
+          !o.userData.returning &&
           o.quaternion.equals(resetQ)
         )
           continue
@@ -538,23 +650,25 @@ export function build(el: HTMLCanvasElement, send: Action) {
           o.position.copy(pos)
           o.scale.setScalar(1)
           o.quaternion.copy(resetQ)
+          if (o.userData.returning) {
+            o.userData.returning = false
+            o.children[0].castShadow = true
+            shadow = true
+          }
         } else dirty = true
       }
     }
-    if (shot >= 0) {
-      world.step(1 / 120, dt, 18)
+    if (shot >= 0 && physics) {
+      const inside = physics.step(dt)
       shot += dt
-      ball.position.copy(body.position)
-      ball.quaternion.copy(body.quaternion)
-      if (
-        !scored &&
-        body.position.y < 0.433 &&
-        Math.hypot(body.position.x - binX, body.position.z - binZ) < 0.18
-      ) {
+      shadow = true
+      ball.position.copy(physics.body.position)
+      ball.quaternion.copy(physics.body.quaternion)
+      if (!scored && inside) {
         scored = true
         send('score')
       }
-      if (shot > 2.65 || body.position.z < -2.3) resetBall()
+      if (shot > 2.65 || physics.body.position.z < -2.3) resetBall()
     }
     if (shadow) {
       renderer.shadowMap.needsUpdate = true
@@ -569,6 +683,13 @@ export function build(el: HTMLCanvasElement, send: Action) {
     focus,
     close,
     inspect,
+    flip(showBack: boolean) {
+      if (selected) {
+        bookPitch = 0
+        bookYaw = showBack ? Math.PI : 0
+        dirty = true
+      }
+    },
     zoom,
     key,
     page(n: number) {
@@ -594,7 +715,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       abort.abort()
       ro.disconnect()
       cancelAnimationFrame(raf)
-      env.sun.shadow.dispose()
+      env.dispose()
       dispose(scene)
       renderer.dispose()
     },

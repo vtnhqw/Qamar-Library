@@ -7,12 +7,25 @@ export type Book = {
   category: string
   status?: string
   favorite?: boolean
+  isbn?: string
+  hardcover?: boolean
+  heightMm?: number
+  widthMm?: number
+  thicknessMm?: number
+  backCover?: string
+  corners?: number[]
   pages?: number
   spineColor?: string
   cover?: string
   location?: string
   notes?: string
   publisher?: string
+}
+// Each paper leaf has two pages. Use 0.11 mm stock and allow for both boards and the binding.
+export function thickness(b: Book) {
+  return (
+    b.thicknessMm ?? (b.pages ? Math.round(Math.ceil(b.pages / 2) * 0.11 + (b.hardcover ? 6 : 2)) : undefined)
+  )
 }
 export const books: Book[] = data
 export const topics = [...new Set(books.map((b) => b.category))]
@@ -53,8 +66,7 @@ const colors = [
 ]
 export const color = (b: Book) => b.spineColor || colors[seed(b) % colors.length]
 export const ink = (b: Book) => (parseInt(color(b).slice(1, 3), 16) > 193 ? '#442913' : '#ffedbe')
-export const weight = (b: Book) =>
-  b.pages ? Math.max(0.65, Math.min(1.34, b.pages / 310)) : 0.59 + ((seed(b) >> 8) & 255) / 310
+export const weight = (b: Book) => 0.59 + ((seed(b) >> 8) & 255) / 310
 export type Flags = { status?: string; favorite?: boolean }
 export type Settings = Record<string, Flags>
 export const statusOf = (b: Book, s: Settings) => s[b.id]?.status ?? b.status ?? 'Unread'
