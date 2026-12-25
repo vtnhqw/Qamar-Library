@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { paperToss } from './toss'
-import { room, bayX, rowY, shelfZ, binX, binZ, doorZ } from './room'
+import { room, bayX, rowY, shelfZ, binX, binZ, doorZ, floorPlant, readingLamp } from './room'
+import { lens } from './lens'
 import { spine, cover, rearJacket } from './art'
 import { rows, weight, thickness, seed, color, rowOf, type Book } from './library'
 type Mode = 'Mac' | 'Orbit' | 'Walk' | 'Shelf' | 'Toss'
@@ -41,7 +42,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   const software =
     debug && /SwiftShader|llvmpipe|Basic Render Driver/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  const env = room(scene, renderer, !!software || innerWidth < 700, () => {
+  const lowPower = !!software || innerWidth < 700
+  const view = lens(renderer, camera, lowPower)
+  const env = room(scene, renderer, lowPower, () => {
     dirty = true
   })
   const ray = new T.Raycaster(),
@@ -52,8 +55,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
     shadow = true,
     night = Number(!!el.closest('.night')),
     light = night
+  const openingAngle = 0.22
   let mode: Mode = 'Orbit',
-    yaw = 0,
+    yaw = openingAngle,
     pitch = 0,
     distance = homeDistance,
     walkFov = 55,
@@ -179,6 +183,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
           h,
           d,
         }
+        inspectionLight(o, 0.02 + 0.15 * light)
         objects.set(b, o)
         library.add(o)
         boxes.push(m)
@@ -304,7 +309,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
       walkPos.set(0, 1.56, 2.7)
       walkFov = 55
     }
-    yaw = pitch = 0
+    yaw = m === 'Orbit' ? openingAngle : 0
+    pitch = 0
     distance = homeDistance
     dirty = true
   }
@@ -319,7 +325,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
     if (b) showTip(objects.get(b)!)
   }
 
-  // Add neutral fill to the printed surfaces while reading in the dim room.
+  // Fill from the shelf LEDs keeps the jackets legible, with extra light for inspection.
   function inspectionLight(book: T.Group, intensity: number) {
     book.traverse((mesh) => {
       if (!(mesh instanceof T.Mesh)) return
@@ -366,7 +372,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
   }
   function close() {
     if (selected) {
-      inspectionLight(selected, 0)
+      inspectionLight(selected, 0.02 + 0.15 * light)
       selected.userData.returning = true
       selected = null
       dirty = shadow = true
@@ -573,8 +579,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
         return (
           outside(-2.42, 0.52, 0.37, 0.76, 0.64) &&
           outside(2.689, -1.332, -0.092, 1.09, 0.51) &&
-          Math.hypot(x + 3.38, z + 0.18) > 0.52 &&
-          Math.hypot(x + 2.79, z + 1.23) > 0.53 &&
+          Math.hypot(x - floorPlant.x, z - floorPlant.z) > 0.52 &&
+          Math.hypot(x - readingLamp.x, z - readingLamp.z) > 0.53 &&
           Math.hypot(x - 2.06, z + 0.175) > 0.63 &&
           Math.hypot(x - binX, z - binZ) > 0.45 &&
           Math.hypot(x + 0.96, z - 0.49) > 0.6
@@ -598,7 +604,11 @@ export function build(el: HTMLCanvasElement, send: Action) {
         clamp(2.32 + pitch * distance, 1.77, 3.27),
         -1.83 + distance * Math.cos(yaw),
       )
-      target.set(-0.095 + (camera.aspect < 0.95 ? yaw * 3.35 : 0), 1.13, -1.83)
+      // Keep the skyline and reading corner in the portrait opening shot.
+      // Dragging still reaches both ends of the cabinet.
+      const portrait = 1 - T.MathUtils.smoothstep(camera.aspect, 0.58, 1.2)
+      const pan = portrait * (-2.8 + Math.max(0, openingAngle - yaw) * 7.6)
+      target.set(-0.38 + pan, 1.22, -1.83)
     } else if (mode === 'Walk') {
       goal.copy(walkPos)
       fov = walkFov
@@ -667,7 +677,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
       light = reduced.matches ? night : T.MathUtils.lerp(light, night, 1 - Math.exp(-dt * 14))
       if (Math.abs(light - night) < 0.005) light = night
       env.light(light)
-      if (selected) inspectionLight(selected, 0.14 + 0.35 * light)
+      for (const book of objects.values())
+        inspectionLight(book, book === selected ? 0.14 + 0.35 * light : 0.02 + 0.15 * light)
       if (light !== night) dirty = true
     }
     for (const o of objects.values()) {
@@ -745,7 +756,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       renderer.shadowMap.needsUpdate = true
       shadow = false
     }
-    renderer.render(scene, camera)
+    view.render(scene)
     first = false
   }
   tick(time)
@@ -787,6 +798,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       abort.abort()
       ro.disconnect()
       cancelAnimationFrame(raf)
+      view.dispose()
       env.dispose()
       dispose(scene)
       renderer.dispose()

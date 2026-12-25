@@ -69,7 +69,7 @@ const colors = [
 export const color = (b: Book) => b.spineColor || colors[seed(b) % colors.length]
 export const ink = (b: Book) => (parseInt(color(b).slice(1, 3), 16) > 193 ? '#442913' : '#ffedbe')
 export const weight = (b: Book) => 0.59 + ((seed(b) >> 8) & 255) / 310
-export type Flags = { status?: string; favorite?: boolean }
+export type Flags = { status?: string; favorite?: boolean; page?: number; bookmarks?: number[] }
 export type Settings = Record<string, Flags>
 export const statusOf = (b: Book, s: Settings) => s[b.id]?.status ?? b.status ?? 'Unread'
 export const liked = (b: Book, s: Settings) => s[b.id]?.favorite ?? b.favorite ?? false

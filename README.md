@@ -1,6 +1,6 @@
 # Qalam Library
 
-A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The book photos are in [public/covers](./public/covers). The [Qalam mark](./public/qalam.svg) is used in the header and browser tab. The room, keyboard, plants, clock, prints and skyline are drawn in code.
+A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The book photos are in [public/covers](./public/covers). The [Qalam mark](./public/qalam.svg) is used in the header and browser tab. The room and furniture are modeled in code. The [surface textures and Kuala Lumpur panoramas](./public/room) are stored locally. See [image prompts](./room-textures.md) for their origin.
 
 ## Run on Windows
 
@@ -39,7 +39,7 @@ Edit [books.json](./books.json). Each physical copy needs its own permanent stri
 
 Orbit with a drag. Zoom with the wheel, pinch or +/- controls. Click a book to inspect it and drag to rotate. On a narrow screen tap the row first, then the book. Shelves lets you jump to a topic and pan across its books. Use Esc to step back.
 
-Qalam follows your device appearance by default. The sun or moon button and the lamps switch the whole app until the next device theme change or reload. Enable reduced motion on your device to skip camera moves and interface transitions.
+Qalam follows your device appearance by default. The sun or moon button and the lamps switch the room and the view of Kuala Lumpur between golden hour and night until the next device theme change or reload. In Walk, look left to see the city through the corner windows. Enable reduced motion on your device to skip camera moves and interface transitions.
 
 Click the iMac to approach the screen. Switch between **Full catalogue** and **iMac view** to keep your search and filters. On small displays, use the sliders button to show filters.
 
@@ -53,7 +53,7 @@ With Google Chrome installed, run `npm.cmd test` to build the app and run a Play
 
 - `main.tsx`, `desk.css` and `style.css` implement the catalogue, overlays and controls.
 - `library.ts` groups books and computes default book styling.
-- `room.ts` models the room. `mac.ts` builds the iMac and its accessories. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the textures and `skyline.ts` renders the window view.
+- `room.ts` models the room. `mac.ts` builds the iMac and its accessories. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the print and cover art. `finishes.ts` handles materials and reflections. `upholstery.ts` shapes the upholstery and stitching. `skyline.ts` projects the downtown and residential panoramas across the corner windows, with separate depth for the closer rooftops. `lens.ts` adds contact shadows, highlight roll-off and glow where HDR rendering is supported.
 - `engine.ts` handles camera modes, picking and animation. `toss.ts` loads the physics simulation when you throw the first paper ball.
 
 ## Edition and quotation sources

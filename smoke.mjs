@@ -45,6 +45,21 @@ try {
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.dock').waitFor()
   await p.locator('.app.night').waitFor()
+  for (const asset of [
+    'kl-day',
+    'kl-night',
+    'district-day',
+    'district-night',
+    'park',
+    'leaf',
+    'walnut',
+    'leather',
+    'plaster',
+    'linen',
+    'rug',
+  ]) {
+    assert.ok(requests.has('/room/' + asset + '.webp'), 'Missing room texture ' + asset)
+  }
   assert.equal(
     await p.locator('link[rel=icon]').getAttribute('href'),
     await p.locator('.brand img').getAttribute('src'),
