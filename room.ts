@@ -1,12 +1,14 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { paint, rand, wood, quotation, floor, rug, cataloguePreview } from './art'
+import { paint, rand, wood, quotation, floor, rug, doorGlass } from './art'
 import { bakeContacts } from './occlusion'
+import { iMac } from './mac'
 import { skyline } from './skyline'
 export const bayX = (bay: number) => -1.67 + bay * 1.29
 export const rowY = (row: number) => 2.126 - 0.51 * row
 export const shelfZ = -1.61
+export const doorZ = 5.96
 export const binX = 3.05,
   binZ = -0.31
 type Mat = string | T.Material
@@ -136,16 +138,159 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
     8.3,
   )
   ground.castShadow = false
+  // The rear wall and the entrance share an origin. Local +Z faces the shelves.
+  const entrance = group(staticGroup, 0, 0, doorZ, Math.PI)
+  const door = group(entrance, 0, 0, 0)
+  const frame = group(door, 0, 0, 0)
+  const hinge = group(door, -0.6, 0, -0.086)
+  const leaf = group(hinge, 0.6, 0, 0.036)
+  // Keep the doorway easy to tap even when the leaf is edge-on.
+  const hitArea = plane(door, new T.MeshBasicMaterial({ visible: false }), 0, 1.3, 0, 1.2, 2.6)
+  hitArea.receiveShadow = false
+  const oak = timber('#92502c')
+  oak.map!.center.set(0.5, 0.5)
+  oak.map!.rotation = Math.PI / 2
+  const bronze = '#60361c'
+  const highlight = '#ffcf75'
+  const casing = '#f4e7c9'
+  const recess = '#392317'
+  // Fit the jamb, fluted casings and plinths against the ends of the wainscot.
+  for (const sign of [-1, 1]) {
+    cube(frame, recess, sign * 0.614, 1.325, -0.052, 0.028, 2.65, 0.16)
+    cube(frame, casing, sign * 0.665, 1.325, 0.043, 0.136, 2.65, 0.117, 0.008)
+    for (const offset of [-0.044, 0.044])
+      cube(frame, ivory, sign * 0.665 + offset, 1.325, 0.105, 0.022, 2.65, 0.046, 0.009)
+    cube(frame, trim, sign * 0.665, 0.137, 0.062, 0.162, 0.274, 0.154, 0.008)
+    cube(frame, ivory, sign * 0.665, 0.281, 0.068, 0.169, 0.033, 0.16, 0.007)
+  }
+  cube(frame, recess, 0, 2.626, -0.048, 1.23, 0.048, 0.16)
+  cube(frame, casing, 0, 2.683, 0.041, 1.47, 0.17, 0.128, 0.008)
+  cube(frame, ivory, 0, 2.618, 0.103, 1.47, 0.033, 0.055, 0.006)
+  cube(frame, trim, 0, 2.766, 0.064, 1.547, 0.061, 0.17, 0.012)
+  cube(frame, ivory, 0, 2.813, 0.082, 1.598, 0.044, 0.202, 0.008)
+  cube(entrance, walnut, 0, 0.009, -0.047, 1.22, 0.018, 0.34, 0.007)
+  cube(entrance, brass, 0, 0.019, 0.068, 1.19, 0.005, 0.018)
+  cube(leaf, oak, 0, 1.31, 0, 1.184, 2.562, 0.072, 0.006)
+  for (const y of [0.29, 1.31, 2.33]) cyl(leaf, brass, -0.597, y, -0.036, 0.016, 0.016, 0.128)
+  // Raised panels, an arched light and a lever on each face.
+  const pane = doorGlass()
+  for (const turn of [0, Math.PI]) {
+    const face = group(leaf, 0, 0, 0, turn)
+    for (const x of [-0.238, 0.238]) {
+      cube(face, recess, x, 0.589, 0.038, 0.412, 0.858, 0.013)
+      cube(face, honey, x, 0.589, 0.047, 0.398, 0.842, 0.021, 0.01)
+      cube(face, dark, x, 0.589, 0.059, 0.352, 0.793, 0.011)
+      cube(face, oak, x, 0.589, 0.069, 0.333, 0.772, 0.025, 0.012)
+    }
+    plane(face, pane, 0, 1.802, 0.04, 0.864, 1.296).receiveShadow = false
+    for (const [radius, width, material] of [
+      [0.443, 0.026, dark],
+      [0.461, 0.013, honey],
+      [0.424, 0.007, brass],
+    ] as const) {
+      mesh(face, new T.TorusGeometry(radius, width, 8, 48, Math.PI), material, 0, 2.018, 0.053)
+      for (const s of [-1, 1])
+        pole(face, material, [s * radius, 1.15, 0.053], [s * radius, 2.018, 0.053], width)
+    }
+    cube(face, dark, 0, 1.135, 0.051, 0.946, 0.05, 0.062, 0.009)
+    cube(face, honey, 0, 1.115, 0.066, 0.986, 0.033, 0.073, 0.008)
+    const handle = group(face, turn ? -0.503 : 0.503, 1.064, 0.041)
+    cube(handle, bronze, 0, -0.041, 0, 0.102, 0.269, 0.018, 0.009)
+    cube(handle, brass, 0, -0.041, 0.012, 0.09, 0.251, 0.019, 0.008)
+    for (const y of [0.065, -0.148]) ball(handle, highlight, 0, y, 0.022, 0.006, 0.006, 0.004)
+    ball(handle, recess, 0, -0.093, 0.022, 0.014, 0.014, 0.005)
+    cube(handle, recess, 0, -0.112, 0.023, 0.014, 0.028, 0.006)
+    cyl(handle, brass, 0, 0, 0.036, 0.04, 0.045, 0.032).rotation.x = Math.PI / 2
+    pole(handle, brass, [0, 0, 0.045], [0, 0, 0.111], 0.021)
+    const end = turn ? 0.158 : -0.158
+    pole(handle, brass, [0, 0, 0.111], [end, 0, 0.111], 0.023, 0.018)
+    ball(handle, brass, 0, 0, 0.111, 0.024, 0.024, 0.024)
+    ball(handle, brass, end, 0, 0.111, 0.019, 0.019, 0.019)
+  }
+
+  // Matching opal wall lights flank the rear doorway.
+  const opal = new T.MeshStandardMaterial({ color: '#fff3ce', emissive: '#ffe0a1', roughness: 0.28 })
+  const wallLights = [-1.36, 1.36].map((x) => {
+    const fixture = group(entrance, x, 1.96, 0)
+    cyl(fixture, bronze, 0, 0, 0.023, 0.122, 0.122, 0.046).rotation.x = Math.PI / 2
+    cyl(fixture, brass, 0, 0, 0.05, 0.097, 0.104, 0.024).rotation.x = Math.PI / 2
+    pole(fixture, brass, [0, 0, 0.05], [0, 0, 0.22], 0.023)
+    cyl(fixture, brass, 0, 0.04, 0.22, 0.025, 0.025, 0.25)
+    cyl(fixture, brass, 0, 0.144, 0.22, 0.104, 0.055, 0.066)
+    ball(fixture, brass, 0, -0.086, 0.22, 0.039, 0.052, 0.039)
+    ball(fixture, opal, 0, 0.291, 0.22, 0.143, 0.151, 0.143)
+    const light = new T.PointLight(0xffcb82, 0, 1.64)
+    light.position.set(0, 0.29, 0.32)
+    fixture.add(light)
+    return light
+  })
+
+  // A shallow landing beyond the threshold, enclosed on all sides.
+  const landing = group(entrance, 0, 0, 0)
+  cube(landing, walnut, 0, -0.052, -1.28, 3.2, 0.102, 2.56)
+  cube(landing, trim, 0, 3.184, -1.32, 3.2, 0.12, 2.48)
+  for (const [x, z, angle, width] of [
+    [0, -2.5, 0, 3.2],
+    [-1.55, -1.32, Math.PI / 2, 2.48],
+    [1.55, -1.32, -Math.PI / 2, 2.48],
+  ]) {
+    const panel = group(landing, x, 0, z, angle)
+    cube(panel, '#e8cfa6', 0, 1.6, -0.05, width, 3.2, 0.1)
+    cube(panel, rail, 0, 0.44, 0.02, width, 0.88, 0.04)
+    for (const y of [0.07, 0.88, 3.04]) cube(panel, trim, 0, y, 0.05, width, 0.084, 0.1)
+  }
+  const sconce = group(landing, 0, 2.29, -2.49)
+  cube(sconce, dark, 0, 0, 0.04, 0.15, 0.4, 0.06, 0.02)
+  pole(sconce, brass, [0, -0.16, 0.05], [0, -0.16, 0.24], 0.025)
+  cyl(sconce, brass, 0, -0.132, 0.24, 0.098, 0.056, 0.08)
+  ball(sconce, new T.MeshBasicMaterial({ color: '#fff4c2' }), 0, 0.045, 0.24, 0.17, 0.17, 0.17)
+  const hallLight = new T.PointLight(0xffd394, 3.2, 2.48)
+  hallLight.position.set(0, 0.02, 0.45)
+  sconce.add(hallLight)
+  // A soft pool of light from the landing across the threshold.
+  const spill = paint(
+    256,
+    256,
+    (c) => {
+      const glow = c.createRadialGradient(128, 256, 0, 128, 256, 128)
+      glow.addColorStop(0, '#ffb550')
+      glow.addColorStop(0.4, '#ef8d2f69')
+      glow.addColorStop(1, '#df7d2100')
+      c.scale(1, 2)
+      c.translate(0, -128)
+      c.fillStyle = glow
+      c.fillRect(0, 128, 256, 128)
+    },
+    false,
+  )
+  spill.blending = T.AdditiveBlending
+  spill.transparent = true
+  spill.depthWrite = false
+  plane(entrance, spill, 0, 0.004, 0.86, 1.43, 1.72, true).rotation.z = Math.PI
+
   for (let i = 0; i < 4; i++) {
     const side = group(
       staticGroup,
       [0, -4, 4, 0][i],
       0,
-      [-2.2, 1.88, 1.88, 5.96][i],
+      [-2.2, 1.88, 1.88, doorZ][i],
       [0, Math.PI / 2, -Math.PI / 2, Math.PI][i],
     )
-    // Leave real openings in the shadow casters at both windows.
-    if (i < 2) {
+    const entry = i === 3
+    if (entry) {
+      // A continuous wall around the doorway keeps the plaster above the casing seamless.
+      const outline = new T.Shape()
+      outline.moveTo(-4.1, 0)
+      outline.lineTo(-0.618, 0)
+      outline.lineTo(-0.618, 2.65)
+      outline.lineTo(0.618, 2.65)
+      outline.lineTo(0.618, 0)
+      outline.lineTo(4.1, 0)
+      outline.lineTo(4.1, 4.27)
+      outline.lineTo(-4.1, 4.27)
+      outline.closePath()
+      mesh(side, new T.ExtrudeGeometry(outline, { depth: 0.12, bevelEnabled: false }), wall, 0, 0, -0.12)
+    } else if (i < 2) {
       const center = i === 0 ? -3.21 : 2.02
       const half = i === 0 ? 0.675 : 1.44
       const left = center - half,
@@ -155,8 +300,20 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
       cube(side, wall, center, 0.4, -0.06, 2 * half, 0.82, 0.12)
       cube(side, wall, center, 3.71, -0.06, 2 * half, 1.12, 0.12)
     } else cube(side, wall, 0, 2.12, -0.06, 8.2, 4.3, 0.12)
-    cube(side, rail, 0, 0.414, 0.01, 8.2, 0.83, 0.055)
-    for (let j = -4; j <= 4; j += 0.46) cube(side, '#678775', j, 0.43, 0.047, 0.035, 0.73, 0.028)
+    // Stop all lower millwork at the casing, including the projecting chair rail.
+    function moulding(m: Mat, y: number, z: number, h: number, depth: number) {
+      const spans =
+        entry && y < 1
+          ? [
+              [-4.1, -0.72],
+              [0.72, 4.1],
+            ]
+          : [[-4.1, 4.1]]
+      for (const [a, b] of spans) cube(side, m, (a + b) / 2, y, z, b - a, h, depth)
+    }
+    moulding(rail, 0.414, 0.01, 0.83, 0.055)
+    for (let j = -4; j <= 4; j += 0.46)
+      if (!entry || Math.abs(j) > 0.74) cube(side, '#678775', j, 0.43, 0.047, 0.035, 0.73, 0.028)
     for (const [y, h, d] of [
       [0.07, 0.14, 0.09],
       [0.82, 0.06, 0.1],
@@ -164,7 +321,7 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
       [3.49, 0.14, 0.17],
       [3.39, 0.05, 0.11],
     ])
-      cube(side, y > 0.85 ? trim : rail, 0, y, 0.045, 8.14, h, d)
+      moulding(y > 0.85 ? trim : rail, y, 0.045, h, d)
   }
   cube(staticGroup, ivory, 0, 3.64, 1.88, 8, 0.18, 8.2)
   function windowFrame(p: T.Group, w: number) {
@@ -321,6 +478,7 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
       }
     }
   }
+  plant(group(landing, 0.96, 0, -1.86), 0.9, 19)
   plant(group(staticGroup, -3.38, 0, -0.18), 0.97)
   plant(group(staticGroup, -1.92, 2.794, -1.92), 0.32, 17)
 
@@ -463,7 +621,7 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
   }
   print(
     2.65,
-    2.53,
+    2.63,
     -2.16,
     0,
     0.87,
@@ -483,11 +641,11 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
     ),
   )
   print(
-    0,
+    -3.96,
     2.13,
-    5.92,
-    Math.PI,
-    1.35,
+    3.56,
+    Math.PI / 2,
+    1.15,
     quotation(
       'Benjamin Graham',
       ['Price is what', 'you pay.', 'Value is what', 'you get.'],
@@ -657,62 +815,7 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
   cube(desk, walnut, -0.271, 0.787, 0, 1.36, 0.162, 0.869)
   cube(desk, brass, -0.27, 0.789, 0.466, 0.245, 0.033, 0.033, 0.01)
   const pc = group(desk, -0.025, 0.973, -0.14, -0.08)
-  const aluminum = new T.MeshStandardMaterial({ color: '#d3dfed', metalness: 0.24, roughness: 0.32 })
-  cube(pc, aluminum, 0, 0.013, -0.012, 0.394, 0.026, 0.272, 0.012)
-  cube(pc, aluminum, 0, 0.168, -0.073, 0.198, 0.315, 0.033, 0.012).rotation.x = -0.17
-  const monitor = group(pc, 0, 0.478, 0)
-  monitor.rotation.x = -0.073
-  cube(monitor, aluminum, 0, 0, 0, 1.068, 0.694, 0.04, 0.019)
-  cube(monitor, '#f6f8fb', 0, 0.042, 0.019, 1.055, 0.599, 0.009, 0.004)
-  cube(monitor, '#8aa8c2', 0, -0.298, 0.022, 1.053, 0.09, 0.008, 0.003)
-  ball(monitor, '#151c26', 0, 0.329, 0.026, 0.006, 0.006, 0.003)
-  const { display, redraw } = cataloguePreview(renderer.domElement, invalidate)
-  const screen = plane(monitor, display, 0, 0.041, 0.026, 1.015, 0.565) as T.Mesh<T.PlaneGeometry>
-
-  // Key caps share a single texture and draw call. Dimensions are in key pitches.
-  const keyboard = group(pc, -0.045, 0.016, 0.384)
-  keyboard.rotation.x = 0.035
-  cube(keyboard, aluminum, 0, 0, 0, 0.692, 0.021, 0.27, 0.01)
-  cube(keyboard, '#b6bfc8', 0, 0.01, 0, 0.676, 0.003, 0.257, 0.001)
-  const caps: T.BufferGeometry[] = []
-  const keyMap = paint(1500, 570, (c) => {
-    c.fillStyle = '#fcfcfe'
-    c.fillRect(0, 0, 1500, 570)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillStyle = '#39414a'
-    function key(label: string, x: number, z: number, w = 1, h = 1) {
-      const cap = new RoundedBoxGeometry((w - 0.07) * 0.045, 0.009, (h - 0.07) * 0.045, 1, 0.004)
-      cap.translate((x + w / 2 - 7.5) * 0.045, 0.016, (z + h / 2 - 2.85) * 0.045)
-      const { position, uv } = cap.attributes
-      for (let i = 0; i < position.count; i++)
-        uv.setXY(i, position.getX(i) / 0.675 + 0.5, 0.5 - position.getZ(i) / 0.2565)
-      caps.push(cap)
-      c.font = (label.length > 1 || h < 1 ? '22px' : '32px') + ' "Segoe UI",Arial'
-      c.fillText(label, 100 * (x + w / 2), 100 * (z + h / 2), w * 85)
-    }
-    function row(z: number, labels: (string | [string, number])[]) {
-      let x = 0
-      for (const item of labels) {
-        const [label, w] = typeof item === 'string' ? ([item, 1] as const) : item
-        key(label, x, z, w, z === 0 ? 0.7 : 1)
-        x += w
-      }
-    }
-    row(0, [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => 'F' + (i + 1)), ['◉', 1.5]])
-    row(0.7, ['~', ...'1234567890-=', ['delete', 2]])
-    row(1.7, [['tab', 1.5], ...'QWERTYUIOP[]', ['\\', 1.5]])
-    row(2.7, [['caps lock', 1.75], ...'ASDFGHJKL;', "'", ['return', 2.25]])
-    row(3.7, [['shift', 2.25], ...'ZXCVBNM,./', ['shift', 2.75]])
-    row(4.7, ['fn', '⌃', '⌥', ['⌘', 1.25], ['', 5.5], ['⌘', 1.25], '⌥', '←'])
-    key('↑', 13, 4.7, 1, 0.5)
-    key('↓', 13, 5.2, 1, 0.5)
-    key('→', 14, 4.7)
-  })
-  mesh(keyboard, mergeGeometries(caps), keyMap, 0, 0, 0)
-  caps.forEach((cap) => cap.dispose())
-  ball(pc, aluminum, 0.411, 0.021, 0.355, 0.059, 0.02, 0.105)
-  ball(pc, '#f7faff', 0.411, 0.027, 0.355, 0.06, 0.028, 0.106)
+  const { screen, redraw, light: macLight } = iMac(pc, renderer.domElement, invalidate)
   plant(group(desk, 0.802, 0.972, -0.187), 0.342, 21)
   stack(group(desk, 0.823, 0.972, 0.218, 0.07), 2)
 
@@ -774,31 +877,40 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
   cyl(ceiling, ivory, 0, -0.092, 0, 0.416, 0.398, 0.031, 64)
   const diffuser = new T.MeshBasicMaterial({ color: 0xfff2dc })
   ball(ceiling, diffuser, 0, -0.11, 0, 0.395, 0.058, 0.395)
-  const actions: Record<string, T.Group> = { chair, pc, lamp, banker, bin, table, clock }
+  const actions: Record<string, T.Group> = { chair, pc, lamp, banker, bin, table, clock, door }
   // Batch non-interactive meshes by material to keep the room cheap to draw.
   for (const o of Object.values(actions)) scene.attach(o)
-  staticGroup.updateMatrixWorld(true)
-  const merged: T.Mesh[] = []
-  const batches = new Map<T.Material, T.BufferGeometry[]>()
-  staticGroup.traverse((o) => {
-    if (!(o instanceof T.Mesh) || !o.castShadow || !o.receiveShadow || o === deskTop) return
-    const m = o.material
-    const list = batches.get(m) || []
-    list.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld))
-    batches.set(m, list)
-    merged.push(o)
-    o.geometry.dispose()
-  })
-  for (const o of merged) o.removeFromParent()
-  for (const [m, list] of batches) {
-    mesh(scene, mergeGeometries(list), m, 0, 0, 0)
-    list.forEach((g) => g.dispose())
+  function batch(root: T.Group) {
+    root.updateWorldMatrix(true, true)
+    const inverse = root.matrixWorld.clone().invert()
+    const merged: T.Mesh[] = []
+    const batches = new Map<T.Material, T.BufferGeometry[]>()
+    root.traverse((o) => {
+      if (!(o instanceof T.Mesh) || !o.castShadow || !o.receiveShadow || o === deskTop) return
+      const list = batches.get(o.material) || []
+      const local = new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld)
+      list.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(local))
+      batches.set(o.material, list)
+      merged.push(o)
+      o.geometry.dispose()
+    })
+    for (const o of merged) o.removeFromParent()
+    for (const [m, list] of batches) {
+      mesh(root, mergeGeometries(list), m, 0, 0, 0)
+      list.forEach((g) => g.dispose())
+    }
   }
+  batch(staticGroup)
+  batch(frame)
+  batch(leaf)
+  // The moving leaf must not leave a permanent shadow on the floor.
+  hinge.visible = false
   const contacts = [
     bakeContacts(renderer, scene, [ground, carpet], lowPower ? 768 : 1024, 1.25),
     bakeContacts(renderer, scene, [deskTop], 512, 0.26),
     bakeContacts(renderer, scene, [tableTop], 256, 0.16),
   ]
+  hinge.visible = true
   // Diffuse interior bounce plus direct light entering from the left window.
   const hemi = new T.HemisphereLight(0xfff6e7, 0xffd1b3)
   const bounce = new T.DirectionalLight(0xffeed8)
@@ -850,6 +962,7 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
   scene.add(hemi, bounce, sun, sun.target)
   return {
     actions,
+    hinge,
     updateClock,
     ornaments,
     screen,
@@ -859,6 +972,10 @@ export function room(scene: T.Scene, renderer: T.WebGLRenderer, lowPower: boolea
       for (const source of [sun, overhead, readingLight, taskLight]) source.shadow.dispose()
     },
     light(n: number) {
+      macLight(n)
+      opal.emissiveIntensity = 0.42 + n * 0.88
+      for (const lamp of wallLights) lamp.intensity = 0.13 + 0.43 * n
+      spill.opacity = 0.05 + n * 0.28
       hemi.intensity = 1.44 - 0.95 * n
       overhead.intensity = 19.5 - 6.8 * n
       overhead.color.set(0xfff8ed).lerp(new T.Color(0xffddbc), n)

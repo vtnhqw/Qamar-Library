@@ -29,6 +29,7 @@ Edit [books.json](./books.json). Each physical copy needs its own permanent stri
 
 - The room groups books by category in file order. Each row holds up to 11 books. Extra rows open on the next bookcase after 12 rows. The optional location is a real-world reminder in the details panel.
 - For custom cover art, create a folder named `public/covers`, add your image and include a field like `"cover": "/covers/odyssey.jpg"`. Use a portrait image. Without a cover, Qalam generates one from the book metadata. Use six-digit hex colors.
+- For a spine photo, set `spine` to the local image path. If the spine only occupies part of the image, use `spineCrop` with the x and y fractions of its top left, top right and bottom left corners in reading orientation. With no photo, Qalam fits the title and author to the binding.
 - For a back photo, set `backCover` to its local path. If the photo includes a background, `corners` gives the top left, top right, bottom left and bottom right of the cover as x and y fractions of the image. Omit `corners` for a straight crop.
 - Set `widthMm` and `heightMm` to the cover dimensions. With `pages`, the spine estimate uses 0.11 mm per paper leaf and adds 6 mm for a hardcover or 2 mm for a paperback. Use `thicknessMm` for the exact measured thickness.
 - The initial status can be Unread, Reading or Read. Browser changes override these defaults for that id in local storage under `qalam.library`. The browser does not edit the JSON file. Renaming an id disconnects its saved state. Keep existing ids when editing a book. Use new ids for new books.
@@ -42,7 +43,7 @@ Qalam follows your device appearance by default. The sun or moon button and the 
 
 Click the iMac to approach the screen. Switch between **Full catalogue** and **iMac view** to keep your search and filters. On small displays, use the sliders button to show filters.
 
-In Walk, drag to look and use WASD or the direction pad. Try the lamps, computer, chair, coffee table and wastebasket. In Paper Toss, drag upward and release. Start with a vertical drag about a third of the height of the room. Book Hunt gives you a title to find.
+In Walk, drag to look and use WASD or the direction pad. Turn around and click or tap the walnut door on the back wall opposite the bookshelves. You can walk onto the landing and back, then tap the doorway from inside the library to close it. Try the lamps, computer, chair, coffee table and wastebasket. In Paper Toss, drag upward and release. Start with a vertical drag about a third of the height of the room. Book Hunt gives you a title to find.
 
 ## Check the app
 
@@ -52,11 +53,15 @@ With Google Chrome installed, run `npm.cmd test` to build the app and run a Play
 
 - `main.tsx`, `desk.css` and `style.css` implement the catalogue, overlays and controls.
 - `library.ts` groups books and computes default book styling.
-- `room.ts` models the room. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the textures and `skyline.ts` renders the window view.
+- `room.ts` models the room. `mac.ts` builds the iMac and its accessories. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the textures and `skyline.ts` renders the window view.
 - `engine.ts` handles camera modes, picking and animation. `toss.ts` loads the physics simulation when you throw the first paper ball.
 
 ## Edition and quotation sources
 
 The collection uses page counts for [Atomic Habits](https://www.penguinrandomhouse.com/books/543993/atomic-habits-by-james-clear/9780735211292/), [Think Like a Monk](https://www.simonandschuster.com/books/Think-Like-a-Monk/Jay-Shetty/9781982134488), [How to Make Money in Stocks](https://bookshop.org/p/books/how-to-make-money-in-stocks-a-winning-system-in-good-times-and-bad-fourth-edition-william-j-o-neil/1e83f1db3844e32e?ean=9780071614139), [Steve Jobs](https://www.simonandschuster.com/books/Steve-Jobs/Walter-Isaacson/9781451648539) and [Tim Cook](https://www.penguin.co.uk/books/309335/tim-cook-by-kahney-leander/9780241348222). Editions may differ from your own books. The [Think Like a Monk rear photo](https://www.books2door.com/products/think-like-a-monk-the-secret-of-how-to-harness-the-power-of-positivity-and-be-happy-now) shows a paperback, while the entry uses hardcover dimensions.
+
+The spine photographs come from [Atomic Habits](https://pangobooks.com/books/67273af0-5042-4f0a-915b-e9e5f2966049-qZCgFSDYYAW72FMqvybw6jJCl522), [Think Like a Monk](https://www.lowplexbooks.com/products/think-like-a-monk-the-secret-of-how-to-harness-the-power-of-positivity-and-be-happy-now), [How to Make Money in Stocks](https://shopee.com.my/How-to-Make-Money-in-Stocks-A-Winning-System-in-Good-Times-or-Bad-by-William-J.-O%27Neil-Finance-Business-Economics-i.66871038.25241288681), [Steve Jobs](https://www.abebooks.com/first-edition/Steve-Jobs-Biography-Isaacson-Walter-Simon/31539513697/bd) and [Tim Cook](https://store.cultofmac.com/products/signed-copy-of-em-tim-cook-the-genius-who-took-apple-to-the-next-level-em). The *Think Like a Monk* spine is from a paperback and the *Tim Cook* spine is from a hardcover. The catalogue keeps the original dimensions and ISBNs.
+
+The silver desk setup is modeled from Apple's specifications for the [24-inch iMac (2024, four ports)](https://support.apple.com/en-us/121557), [Magic Keyboard with Touch ID](https://support.apple.com/en-us/121954) and [Magic Mouse](https://support.apple.com/en-us/121931). The devices use the same millimetre scale. Bevels, lens details, key profiles and other small features are visual estimates.
 
 The framed quotes come from [Warren Buffett’s 1988 shareholder letter](https://www.berkshirehathaway.com/letters/1988.html), [Steve Jobs’s 2005 Stanford address](https://news.stanford.edu/stories/2005/06/youve-got-find-love-jobs-says) and [Benjamin Graham as quoted in Berkshire’s 2008 letter](https://www.berkshirehathaway.com/letters/2008ltr.pdf).

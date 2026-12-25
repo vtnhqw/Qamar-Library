@@ -10,7 +10,7 @@ assert.ok(
   'Incomplete book records',
 )
 for (const b of books) {
-  for (const image of [b.cover, b.backCover]) {
+  for (const image of [b.cover, b.backCover, b.spine]) {
     if (image?.startsWith('/covers/')) assert.ok(existsSync('public' + image), 'Missing ' + image)
   }
 }
@@ -77,6 +77,16 @@ try {
   await click('iMac view')
   const desktop = p.locator('.desktop')
   await desktop.waitFor()
+  const monitor = await desktop.boundingBox()
+  assert.ok(Math.abs(monitor.width / monitor.height - 16 / 9) < 0.001, 'Display aspect ratio')
+  assert.ok(monitor.y > (await p.locator('.room').boundingBox()).y + monitor.width * 0.025, 'Top bezel')
+  assert.ok(
+    books
+      .filter((b) => b.category === books[0].category)
+      .slice(0, 11)
+      .every((b) => !b.spine || requests.has(b.spine)),
+    'Spine photos requested',
+  )
   await click('Night mode')
   assert.equal(await desktop.evaluate((el) => getComputedStyle(el).colorScheme), 'dark')
   await click('Day mode')
@@ -111,6 +121,20 @@ try {
   console.log('Catalogue to shelf passed')
   await click('Room')
   await click('Walk')
+  // Turn around to face the rear entrance.
+  await p.mouse.move(800, 370)
+  await p.mouse.down()
+  await p.mouse.move(172, 355)
+  await p.mouse.up()
+  await p.mouse.move(490, 366)
+  await p.getByText('Open door', { exact: true }).waitFor()
+  await p.mouse.click(490, 366)
+  await p.mouse.move(494, 366)
+  await p.getByText('Close door', { exact: true }).waitFor()
+  await p.mouse.click(494, 366)
+  await p.mouse.move(490, 366)
+  await p.getByText('Open door', { exact: true }).waitFor()
+  console.log('Door opens and closes from Walk')
   await p.keyboard.press('w')
   await click('Orbit')
   await click('Games')

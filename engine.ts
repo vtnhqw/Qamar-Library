@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { paperToss } from './toss'
-import { room, bayX, rowY, shelfZ, binX, binZ } from './room'
+import { room, bayX, rowY, shelfZ, binX, binZ, doorZ } from './room'
 import { spine, cover, rearJacket } from './art'
 import { rows, weight, thickness, seed, color, rowOf, type Book } from './library'
 type Mode = 'Mac' | 'Orbit' | 'Walk' | 'Shelf' | 'Toss'
@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   chair: 'Currently reading',
   bin: 'Play Paper Toss',
   table: 'Surprise me',
+  door: 'Open door',
 }
 export function build(el: HTMLCanvasElement, send: Action) {
   const renderer = new T.WebGLRenderer({ canvas: el, antialias: true, alpha: false })
@@ -146,7 +147,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
           cloth,
           cloth,
           cloth,
-          spine(b),
+          spine(b, w / h, () => {
+            dirty = true
+          }),
           cloth,
         ])
         binding.position.set(-m.position.x, 0, d / 2 - 0.001)
@@ -246,7 +249,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
     send('tooltip', {
       x: e.clientX,
       y: e.clientY,
-      text: book?.title || labels[action] || rows[row]?.[0]?.category,
+      text:
+        action === 'door' && doorOpen
+          ? 'Close door'
+          : book?.title || labels[action] || rows[row]?.[0]?.category,
       sub:
         action === 'clock'
           ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -267,6 +273,9 @@ export function build(el: HTMLCanvasElement, send: Action) {
     return null
   }
 
+  const threshold = doorZ - 0.36
+  let doorOpen = false
+  let swing = 0
   let macReady = false
   let flight:
     | { start: number; duration: number; position: T.Vector3; orientation: T.Quaternion; fov: number }
@@ -310,6 +319,21 @@ export function build(el: HTMLCanvasElement, send: Action) {
     if (b) showTip(objects.get(b)!)
   }
 
+  // Add neutral fill to the printed surfaces while reading in the dim room.
+  function inspectionLight(book: T.Group, intensity: number) {
+    book.traverse((mesh) => {
+      if (!(mesh instanceof T.Mesh)) return
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (m instanceof T.MeshLambertMaterial && m.map) {
+          if (!m.emissiveMap) {
+            m.emissiveMap = m.map
+            m.needsUpdate = true
+          }
+          m.emissive.setScalar(intensity)
+        }
+      }
+    })
+  }
   function inspect(b: Book) {
     close()
     if (Math.floor(rowOf(b) / 12) !== page) focus(rowOf(b), b)
@@ -325,6 +349,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       const front = o.children[0]
       const { d, h, w } = o.userData
       const rear = rearJacket(b, d, h, () => {
+        if (o === selected) inspectionLight(o, 0.14 + 0.35 * light)
         dirty = true
       })
       rear.position.x = -w / 2 - front.position.x - 0.0006
@@ -332,6 +357,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       o.userData.rear = true
     }
     selected = o
+    inspectionLight(o, 0.14 + 0.35 * light)
     o.userData.returning = false
     o.children[0].castShadow = false
     bookYaw = bookPitch = 0
@@ -340,6 +366,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
   }
   function close() {
     if (selected) {
+      inspectionLight(selected, 0)
       selected.userData.returning = true
       selected = null
       dirty = shadow = true
@@ -349,6 +376,15 @@ export function build(el: HTMLCanvasElement, send: Action) {
     if (!o) return
     const { action, book, row: i } = o.userData
     showTip(null)
+    if (action === 'door') {
+      if (mode === 'Walk' && doorOpen && walkPos.z > threshold) {
+        send('notice', 'Step back into the library to close the door')
+        return
+      }
+      doorOpen = !doorOpen
+      dirty = true
+      return
+    }
     if (action) {
       send('action', action)
       return
@@ -503,6 +539,12 @@ export function build(el: HTMLCanvasElement, send: Action) {
       first || reduced.matches || (mode === 'Mac' && !env.screen.visible && !macReady)
         ? 1
         : 1 - Math.exp(-dt * 9)
+    if (swing !== Number(doorOpen)) {
+      const step = reduced.matches ? 1 : dt / 0.68
+      swing = clamp(swing + (doorOpen ? step : -step), 0, 1)
+      env.hinge.rotation.y = (T.MathUtils.smoothstep(swing, 0, 1) * Math.PI) / 2
+      dirty = shadow = true
+    }
     if (mode === 'Walk' && !selected && keys.size) {
       const pressed = (k: string) => +keys.has(k)
       const v = vec(pressed('d') - pressed('a'), 0, pressed('s') - pressed('w'))
@@ -512,7 +554,14 @@ export function build(el: HTMLCanvasElement, send: Action) {
       yaw += (pressed('arrowleft') - pressed('arrowright')) * dt * 1.7
       pitch = clamp(pitch + (pressed('arrowup') - pressed('arrowdown')) * dt, -1.15, 1.05)
       const valid = (x: number, z: number) => {
-        if (Math.abs(x) > 3.72 || z > 5.6 || z < -1.29) return false
+        if (z > threshold) {
+          const depth = z - doorZ
+          if (swing < 1 || depth > 2.16) return false
+          if (depth < 0.32) return Math.abs(x) < 0.34
+          // The open leaf is on the right in world space, the plant on the left.
+          return x < (depth < 1.56 ? 0.34 : 1.25) && x > -1.25 && Math.hypot(depth - 1.86, x + 0.96) > 0.53
+        }
+        if (Math.abs(x) > 3.72 || z < -1.29) return false
         // Expand each footprint by the walker's clearance, in its own local axes.
         const outside = (cx: number, cz: number, yaw: number, halfW: number, halfD: number) => {
           const dx = x - cx,
@@ -534,14 +583,16 @@ export function build(el: HTMLCanvasElement, send: Action) {
       if (valid(walkPos.x + v.x, walkPos.z)) walkPos.x += v.x
       if (valid(walkPos.x, walkPos.z + v.z)) walkPos.z += v.z
     }
-    let fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.757 / camera.aspect))))
+    let fov: number
     if (mode === 'Mac') {
       // Keep the full housing and stand in frame. The lens is parallel to the glass.
-      const frameWidth = Math.min(width * 0.9, height * 1.018, Math.max(600, height * 0.94))
-      const depth = 2.22
-      fov = T.MathUtils.radToDeg(2 * Math.atan((0.5075 * height) / (depth * frameWidth)))
-      goal.copy(env.screen.localToWorld(vec(0, -0.156, depth)))
+      const frameWidth = Math.min(width * 0.91, height * 0.956)
+      const depth = 1310
+      const panelWidth = env.screen.geometry.parameters.width
+      fov = T.MathUtils.radToDeg(2 * Math.atan((panelWidth * height) / (2 * depth * frameWidth)))
+      goal.copy(env.screen.localToWorld(vec(0, -103, depth)))
     } else if (mode === 'Orbit') {
+      fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.757 / camera.aspect))))
       goal.set(
         clamp(distance * Math.sin(yaw), -3.74, 3.74),
         clamp(2.32 + pitch * distance, 1.77, 3.27),
@@ -616,6 +667,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
       light = reduced.matches ? night : T.MathUtils.lerp(light, night, 1 - Math.exp(-dt * 14))
       if (Math.abs(light - night) < 0.005) light = night
       env.light(light)
+      if (selected) inspectionLight(selected, 0.14 + 0.35 * light)
       if (light !== night) dirty = true
     }
     for (const o of objects.values()) {

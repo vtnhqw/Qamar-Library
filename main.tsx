@@ -376,27 +376,12 @@ function App() {
         left +
         'px round 8px)'
       page.animate([{ clipPath: crop }, { clipPath: 'inset(0 round 0)' }], timing)
-    } else if (page && screen && view === 'monitor' && before === 'page') {
-      const parent = page.parentElement!
-      const scale = Math.min(parent.clientWidth / screen.width, parent.clientHeight / screen.height)
-      page.animate(
-        [
-          { transform: 'scale(' + Math.min(1.32, scale) + ')', opacity: 0.6 },
-          { transform: 'scale(1)', opacity: 1 },
-        ],
-        timing,
-      )
     } else {
       if (view === 'page')
         page?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
       else if (before === 'page')
         canvas.current?.parentElement?.animate([{ opacity: 0.42 }, { opacity: 1 }], {
           duration: 180,
-          easing: 'ease-out',
-        })
-      else if (view === 'monitor')
-        page?.animate([{ clipPath: 'inset(0 0 3% round 4px)' }, { clipPath: 'inset(0 round 2px)' }], {
-          duration: 150,
           easing: 'ease-out',
         })
     }
@@ -722,7 +707,12 @@ function App() {
               {results.map((b) => (
                 <article key={b.id}>
                   <button className="item" onClick={() => open(b)}>
-                    <div className="jacket">{jacket(b)}</div>
+                    <div
+                      className="jacket"
+                      style={{ backgroundColor: `color-mix(in srgb, ${color(b)} 12%, var(--soft))` }}
+                    >
+                      {jacket(b)}
+                    </div>
                     <b>{b.title}</b>
                     <small>{b.author}</small>
                     <span>{statusOf(b, prefs)}</span>
@@ -927,7 +917,8 @@ function App() {
                     <p>
                       The room follows your device appearance. Use the lamp or the sun and moon button for a
                       temporary change. Click the iMac to browse, the armchair for current reads, or the
-                      coffee table for a surprise.
+                      coffee table for a surprise. In Walk, turn around to find the door opposite
+                      the shelves. Tap it to open it and step onto the landing.
                     </p>
                     <h3>Your collection</h3>
                     <p>

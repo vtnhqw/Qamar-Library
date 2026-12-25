@@ -16,6 +16,8 @@ export type Book = {
   corners?: number[]
   pages?: number
   spineColor?: string
+  spine?: string
+  spineCrop?: number[]
   cover?: string
   location?: string
   notes?: string

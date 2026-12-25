@@ -506,9 +506,8 @@ article .round svg {
 .jacket {
   width: 100%;
   height: clamp(234px, 36vh, 270px);
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: var(--paper);
+  border-radius: 16px;
+  background: var(--soft);
   display: grid;
   place-items: center;
   margin-bottom: 14px;

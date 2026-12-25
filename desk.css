@@ -47,10 +47,17 @@
 /* Positioned in CSS pixels from the four corners of the 3D display. */
 .desktop {
   position: absolute;
-  background: var(--base);
+  inset: auto;
   padding: 0;
-  border-radius: 2px;
+  border-radius: 0;
+  background: linear-gradient(122deg, #ffffff0d, transparent 42%), var(--base);
+  box-shadow: inset 0 0 5px #05091627;
+  contain: paint;
   container-type: inline-size;
+}
+.app:not(.night) .desktop {
+  --base: #fff;
+  --paper: #f7f8fa;
 }
 .desktop .heading {
   margin: 0;
@@ -94,13 +101,13 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .desktop .jacket {
-  height: 22cqw;
+  height: 23cqw;
   margin-bottom: 1cqw;
   border-radius: 12px;
 }
 .desktop .cover {
-  height: 18cqw;
-  width: 12cqw;
+  height: 19cqw;
+  width: 12.67cqw;
   scale: 1;
 }
 .desktop .item > b {
@@ -113,7 +120,7 @@
 .desktop .item > span {
   font-size: 12px;
 }
-@container (min-width:590px) and (max-width:680px) {
+@container (min-width:540px) and (max-width:680px) {
   .desktop .heading {
     padding: 1.5cqw 3cqw 1cqw;
   }
@@ -140,7 +147,18 @@
     width: 30px;
   }
 }
-@container (max-width:589px) {
+@container (min-width:540px) and (max-width:600px) {
+  .desktop .filters button[aria-label='Favorites'] span {
+    display: none;
+  }
+  .desktop .heading button {
+    min-height: 32px;
+  }
+  .desktop .jacket {
+    height: 22cqw;
+  }
+}
+@container (max-width:539px) {
   .desktop .filters {
     grid-template-columns: 1fr auto;
   }

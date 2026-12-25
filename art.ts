@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Book, books, seed, ink, color } from './library'
+import { type Book, books, ink, color } from './library'
 
 export type C = CanvasRenderingContext2D
 export function paint(w: number, h: number, draw: (c: C) => void, lit = true) {
@@ -30,7 +30,8 @@ export function cataloguePreview(host: HTMLCanvasElement, invalidate: () => void
       c.roundRect(x, y, w, h, r)
       c.fill()
     }
-    c.fillStyle = token('base')
+    const night = host.closest('.night')
+    c.fillStyle = night ? token('base') : '#fff'
     c.fillRect(0, 0, 1024, 576)
     c.fillStyle = token('ink')
     c.font = 'bold 39px "Segoe UI", sans-serif'
@@ -53,16 +54,16 @@ export function cataloguePreview(host: HTMLCanvasElement, invalidate: () => void
     }
     titles.forEach((b, i) => {
       const x = 32 + i * 196
-      box(x, 155, 176, 226, 15, token('paper'))
+      box(x, 155, 176, 236, 13, `color-mix(in srgb, ${color(b)} 12%, ${token('soft')})`)
       const img = covers[i]
       c.save()
       c.shadowColor = '#0003'
       c.shadowBlur = 12
       c.shadowOffsetY = 5
       if (img?.naturalWidth) {
-        c.globalAlpha = host.closest('.night') ? 0.89 : 1
-        c.drawImage(img, x + 27, 175, 122, 184)
-      } else box(x + 27, 175, 122, 184, 3, color(b))
+        c.globalAlpha = night ? 0.89 : 1
+        c.drawImage(img, x + 23, 175, 130, 196)
+      } else box(x + 23, 175, 130, 196, 3, color(b))
       c.restore()
       c.fillStyle = token('ink')
       c.font = 'bold 19px "Segoe UI",sans-serif'
@@ -224,43 +225,75 @@ export function quotation(author: string, lines: string[], paper: string, ink: s
   })
 }
 
-export function spine(b: Book) {
-  return paint(128, 512, (c) => {
-    const h = seed(b)
+// Work at the binding's real proportions so type is never stretched to fit.
+export function spine(b: Book, aspect: number, invalidate: () => void) {
+  const height = 1024,
+    width = Math.max(32, Math.round(height * aspect))
+  function finish(c: C) {
+    const fold = c.createLinearGradient(0, 0, width, 0)
+    fold.addColorStop(0, '#0004')
+    fold.addColorStop(0.08, '#fff2')
+    fold.addColorStop(0.2, '#fff0')
+    fold.addColorStop(0.8, '#0000')
+    fold.addColorStop(1, '#0005')
+    c.fillStyle = fold
+    c.fillRect(0, 0, width, height)
+  }
+  const material = paint(width, height, (c) => {
     c.fillStyle = color(b)
-    c.fillRect(0, 0, 128, 512)
-    c.fillStyle = ink(b)
-    const style = h % 5
-    for (const y of [20, 475]) {
-      c.fillRect(0, y, 128, 4)
-      if (style !== 1) c.fillRect(0, y + 11, 128, 2)
-    }
-    if (style === 1 || style === 2) {
-      c.fillRect(0, 66, 128, 334)
-      c.fillStyle = color(b)
-    }
-    c.textAlign = 'center'
-    c.font = 'bold 44px Georgia'
-    c.fillText(style % 2 ? '✦' : '❖', 64, 456)
-    c.translate(64, 231)
+    c.fillRect(0, 0, width, height)
+    c.save()
+    c.translate(width / 2, 0)
     c.rotate(Math.PI / 2)
-    c.font = 'bold 36px Georgia'
-    const lines = b.title.length > 15 ? b.title.split(/ (?=[^ ]*(?: [^ ]*)?$)/) : [b.title]
-    const first = lines.length > 1 ? lines.slice(0, -1).join(' ') : lines[0]
-    c.fillText(first, 0, lines.length > 1 ? -7 : 11, 306)
-    if (lines.length > 1) c.fillText(lines.at(-1)!, 0, 31, 302)
-    c.resetTransform()
-    const g = c.createLinearGradient(0, 0, 128, 0)
-    g.addColorStop(0, '#21090066')
-    g.addColorStop(0.16, '#fff3d82b')
-    g.addColorStop(0.47, '#ffffff00')
-    g.addColorStop(0.91, '#20060033')
-    g.addColorStop(1, '#10020077')
-    c.fillStyle = g
-    c.fillRect(0, 0, 128, 512)
-    grain(c, 1100)
+    c.textBaseline = 'middle'
+    c.textAlign = 'center'
+    c.fillStyle = ink(b)
+    function label(value: string, weight: number, size: number, x: number, available: number) {
+      c.font = weight + ' ' + size + 'px Arial'
+      const fit = Math.min(1, available / c.measureText(value).width)
+      c.font = weight + ' ' + size * fit + 'px Arial'
+      c.fillText(value, x, 0)
+    }
+    label(b.title, 700, Math.min(width * 0.62, 86), 355, 622)
+    c.fillRect(699, -width * 0.29, 2, width * 0.58)
+    label(b.author, 500, Math.min(width * 0.39, 45), 864, 247)
+    c.restore()
+    finish(c)
   })
+  if (b.spine) {
+    const img = new Image()
+    img.onload = () => {
+      const map = material.map!
+      const c: C = map.image.getContext('2d')
+      // Three points locate the upright spine in either a vertical or a stacked photo.
+      // Bake only that patch into the small binding texture before generating mipmaps.
+      const [ax, ay, bx, by, cx, cy] = b.spineCrop ?? [0, 0, 1, 0, 0, 1]
+      const crop = new DOMMatrix([
+        ((bx - ax) * img.width) / width,
+        ((by - ay) * img.height) / width,
+        ((cx - ax) * img.width) / height,
+        ((cy - ay) * img.height) / height,
+        ax * img.width,
+        ay * img.height,
+      ])
+      c.save()
+      c.setTransform(crop.inverse())
+      c.imageSmoothingQuality = 'high'
+      c.drawImage(img, 0, 0)
+      c.restore()
+      finish(c)
+      map.needsUpdate = true
+      invalidate()
+    }
+    material.addEventListener('dispose', () => {
+      img.onload = null
+    })
+    img.src = b.spine
+  }
+  material.map!.anisotropy = 8
+  return material
 }
+
 // Sample the four book corners in a rear-jacket photo. Coordinates are
 // normalized top-left, top-right, bottom-left, bottom-right.
 export function rearJacket(b: Book, width: number, height: number, onLoad: () => void) {
@@ -325,9 +358,93 @@ export function cover(b: Book, onLoad: () => void) {
       t.anisotropy = 8
       mat.map?.dispose()
       mat.map = t
+      if (mat instanceof T.MeshLambertMaterial && mat.emissiveMap) mat.emissiveMap = t
       mat.needsUpdate = true
       onLoad()
     })
   }
   return mat
+}
+
+// Frosted, reeded glass in the top of the library door.
+export function doorGlass() {
+  const glass = paint(
+    640,
+    960,
+    (c) => {
+      function arch(inset: number) {
+        c.beginPath()
+        c.moveTo(inset, 960 - inset)
+        c.arc(320, 320, 320 - inset, Math.PI, 2 * Math.PI)
+        c.lineTo(640 - inset, 960 - inset)
+        c.closePath()
+      }
+      arch(0)
+      c.clip()
+      const light = c.createRadialGradient(315, 255, 32, 320, 415, 595)
+      light.addColorStop(0, '#fff4c9')
+      light.addColorStop(0.59, '#edd19a')
+      light.addColorStop(1, '#b38151')
+      c.fillStyle = light
+      c.fillRect(0, 0, 640, 960)
+      for (let x = 0; x < 640; x += 13) {
+        const reed = c.createLinearGradient(x, 0, x + 13, 0)
+        reed.addColorStop(0, '#75432135')
+        reed.addColorStop(0.25, '#fffde567')
+        reed.addColorStop(0.8, '#fffbe800')
+        c.fillStyle = reed
+        c.fillRect(x, 0, 13, 960)
+      }
+      // A narrow bottle-green border surrounds the amber and ivory lights.
+      c.strokeStyle = '#41675d'
+      c.lineWidth = 40
+      arch(28)
+      c.stroke()
+      c.strokeStyle = '#47382b'
+      for (const inset of [14, 48, 62]) {
+        arch(inset)
+        c.lineWidth = inset === 62 ? 3 : 7
+        c.stroke()
+      }
+      c.lineWidth = 6
+      c.lineJoin = 'round'
+      function lead(path: string, tint?: string) {
+        const shape = new Path2D(path)
+        if (tint) {
+          c.fillStyle = tint
+          c.fill(shape)
+        }
+        c.stroke(shape)
+      }
+      // Radiating fanlight above long, tapered panes.
+      for (let j = 1; j < 8; j++) {
+        const a = (j * Math.PI) / 8
+        const x = Math.cos(a),
+          y = Math.sin(a)
+        c.beginPath()
+        c.moveTo(320 + 82 * x, 320 - 82 * y)
+        c.lineTo(320 + 258 * x, 320 - 258 * y)
+        c.stroke()
+      }
+      lead('M238 320 A82 82 0 0 1 402 320 Z', '#d79841')
+      lead('M62 320 H578 M62 339 H578')
+      for (const side of [-1, 1]) {
+        c.save()
+        c.translate(320, 0)
+        c.scale(side, 1)
+        lead('M-258 339 L-180 417 V819 L-258 898 Z', '#ffefbf91')
+        lead('M-180 417 L0 339 M-180 819 L0 898')
+        lead('M-180 417 Q-178 538 0 618 Q-90 505 -180 417Z', '#719689')
+        lead('M-180 819 Q-178 698 0 618 Q-90 731 -180 819Z', '#719689')
+        c.restore()
+      }
+      lead('M320 339 V489 M320 747 V898')
+      lead('M320 489 L386 618 L320 747 L254 618 Z', '#e9a649')
+      lead('M320 554 L353 618 L320 682 L287 618 Z', '#ffefbe')
+      grain(c, 22000)
+    },
+    false,
+  )
+  glass.alphaTest = 0.5
+  return glass
 }
