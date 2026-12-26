@@ -1,0 +1,695 @@
+/* Warm paper surfaces carry the reading room into the catalogue. */
+.app:not(.night) {
+  --base: #fffdf8;
+  --paper: #fff;
+  --soft: #efede7;
+  --muted: #62635e;
+  --ink: #242622;
+  --line: #dfded7;
+  --glass: #fffcf5f5;
+  --main: #145ab5;
+  --accent: #1157af;
+}
+.app.night {
+  --base: #191a1b;
+  --paper: #252627;
+  --soft: #343536;
+  --line: #464746;
+  --glass: #252527f2;
+  --ink: #fbf8f1;
+  --muted: #c5c3bc;
+}
+header {
+  background: var(--base);
+}
+.night :is(nav, .states) .active,
+.night :is(nav, .states) .active:hover {
+  background: #151719;
+  box-shadow: 0 1px 5px #0004;
+}
+.moreButton {
+  position: relative;
+}
+.moreButton.playing::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.applied {
+  display: none;
+}
+.catalog .pageCount {
+  font-size: clamp(12px, 3.35vw, 13px);
+  overflow-wrap: anywhere;
+}
+.heading button span {
+  display: inline;
+  padding: 0;
+  color: inherit;
+}
+.catalog:not(.desktop) h1,
+.card h2,
+.modal h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.catalog:not(.desktop) h1 {
+  font-size: 42px;
+}
+.catalog:not(.desktop) .heading > span {
+  padding-top: 6px;
+  font-size: 14px;
+}
+.catalog:not(.desktop) .jacket {
+  background-image: linear-gradient(135deg, #ffffff0e, #ffffff00);
+}
+.catalog:not(.desktop) .item small {
+  font-size: 14px;
+  padding-bottom: 4px;
+}
+.catalog:not(.desktop) .item > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: none;
+  font-size: 13px;
+  padding: 0;
+  width: calc(100% - 42px);
+  min-height: 44px;
+}
+.catalog:not(.desktop) .item > span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: #969691;
+  border-radius: 100%;
+}
+.catalog:not(.desktop) .item > span[data-status='Reading']::before {
+  background: #d44a34;
+}
+.catalog:not(.desktop) .item > span:has(progress)::before {
+  display: none;
+}
+.catalog:not(.desktop) .item > span[data-status='Read']::before {
+  background: #47916d;
+}
+.catalog:not(.desktop) article .round {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  width: 44px;
+  min-height: 44px;
+  right: -7px;
+}
+.catalog:not(.desktop) article .round:hover {
+  background: var(--soft);
+}
+.catalog:not(.desktop) article .round svg {
+  width: 19px;
+}
+.catalog:not(.desktop) article:has([data-status='Reading']) .cover::after,
+.readingRow:not(:has(.markReading)) .cover::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: 12%;
+  width: 10%;
+  height: 21%;
+  background: #c63923;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 77%, 0 100%);
+}
+.readingList {
+  max-width: 600px;
+  margin: 0 auto;
+}
+.readingList h1 {
+  margin-bottom: 14px;
+}
+.readingList p {
+  font-size: 16px;
+  margin: 14px 0 23px;
+}
+.readingList h3 {
+  font-size: 17px;
+}
+.readingRow {
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding: 17px 0;
+}
+.readingRow:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.readingBook {
+  width: 100%;
+  min-height: 117px;
+  text-align: left;
+  white-space: normal;
+  padding: 0;
+  gap: 20px;
+  justify-content: start;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.readingBook:hover {
+  background: none;
+  color: var(--accent);
+}
+.readingBook b {
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+.readingBook small {
+  font-size: 14px;
+}
+.readingRow:has(.markReading) .readingBook > span {
+  padding-bottom: 55px;
+}
+.readingBook .cover {
+  width: 78px;
+  height: 117px;
+  scale: 1;
+  flex: none;
+  font-size: 10px;
+  padding: 6px;
+}
+.readingBook .cover i {
+  font-size: 8px;
+}
+.readingBook .cover span {
+  font-size: 20px;
+}
+.markReading,
+.browseAll,
+.marks button {
+  color: var(--accent);
+  background: var(--hover);
+  min-height: 44px;
+}
+.markReading {
+  position: absolute;
+  left: 98px;
+  bottom: 20px;
+}
+.markReading svg,
+.marks svg {
+  width: 16px;
+}
+.markReading:hover,
+.browseAll:hover,
+.marks button:hover {
+  background: var(--soft);
+}
+.browseAll {
+  margin: 14px auto;
+  background: none;
+}
+.readingPage {
+  padding-top: 6px;
+}
+progress {
+  height: 5px;
+  width: 100%;
+  display: block;
+  margin-top: 7px;
+  accent-color: var(--accent);
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 8px;
+}
+.item progress {
+  margin: -7px 0 4px;
+}
+.tracker {
+  margin: 12px 0;
+}
+.pageLine,
+.marks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pageLine label {
+  justify-content: center;
+  font-size: 14px;
+  padding: 0 6px;
+}
+.pageLine input {
+  max-width: 72px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.marks {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+.marks button {
+  padding: 0 12px;
+  gap: 4px;
+}
+.morePanel .line {
+  min-height: 54px;
+}
+.morePanel .line > svg:first-child {
+  color: var(--accent);
+}
+.sounds {
+  margin: 4px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+.sounds h3 {
+  margin-top: 15px;
+  font-size: 15px;
+}
+.sounds label {
+  margin-top: 10px;
+  border: none;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+.sounds input {
+  accent-color: var(--main);
+  min-width: 0;
+}
+.toast {
+  position: fixed;
+  z-index: 9;
+  max-width: 92%;
+}
+
+/* The dock is the single anchor for room controls. */
+.app .room .controls {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  flex-direction: row;
+  max-width: calc(100% - 12px);
+}
+.app .room .controls em {
+  width: 1px;
+  height: 22px;
+}
+.bar.controls button {
+  min-height: 44px;
+}
+.restore {
+  bottom: 24px;
+  right: 20px;
+  min-height: 44px;
+  min-width: 44px;
+  opacity: 0.8;
+}
+.immersive,
+.immersive.inRoom {
+  --header: 0px;
+}
+.immersive header,
+.immersive .room:after {
+  display: none;
+}
+.room:has(.controls) .hint {
+  display: none;
+}
+.dock button.viewButton {
+  gap: 7px;
+}
+@media (max-width: 1130px) {
+  .room .hint {
+    display: flex;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 100px;
+    width: max-content;
+    max-width: 94%;
+    background: #241b13e8;
+    pointer-events: none;
+  }
+}
+@media (max-width: 740px) {
+  .app {
+    --header: 68px;
+  }
+  .inRoom {
+    --header: 0px;
+  }
+  header {
+    gap: 4px;
+    align-items: center;
+    padding: 0 12px;
+  }
+  .inRoom header {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    left: 12px;
+    height: 60px;
+    background: var(--glass);
+    border-radius: 22px;
+    border: none;
+    box-shadow: 0 4px 18px #26180733;
+    backdrop-filter: blur(18px);
+  }
+  .hasDetail.inRoom header,
+  .immersive header {
+    display: none;
+  }
+  header .brand {
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+    display: flex;
+  }
+  .brand img {
+    width: 30px;
+    height: 30px;
+    margin: 0;
+  }
+  .utilities {
+    gap: 0;
+  }
+  .utilities .search,
+  .utilities .round,
+  .utilities .round:last-child {
+    width: 42px;
+    display: flex;
+    background: none;
+    min-height: 44px;
+  }
+  .utilities .search {
+    color: var(--ink);
+  }
+  .inRoom .utilities .themeSwitch,
+  .roomLabel {
+    display: none;
+  }
+  header nav {
+    position: static;
+    transform: none;
+    width: auto;
+    padding: 3px;
+    border-radius: 16px;
+    min-width: 0;
+  }
+  header nav button {
+    min-height: 38px;
+    flex: auto;
+    font-size: 14px;
+    padding: 0 11px;
+    gap: 6px;
+  }
+  header nav svg {
+    width: 16px;
+  }
+  nav[aria-label='iMac'] button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .inRoom .room .banner,
+  .inRoom .room .pages {
+    top: 91px;
+  }
+  .inRoom .room:has(.banner) .pages {
+    top: 153px;
+  }
+  .inRoom .banner {
+    max-width: calc(100vw - 20px);
+    padding: 4px 12px;
+    gap: 6px;
+  }
+  .inRoom .room .hint,
+  .inRoom .room .banner:not(:has(button)) {
+    color: white;
+    background: #241b13e8;
+    width: max-content;
+    gap: 9px;
+    font-size: 14px;
+    min-height: 42px;
+    padding: 10px 16px;
+  }
+  .room .hint {
+    bottom: calc(106px + env(safe-area-inset-bottom));
+  }
+  .tip {
+    display: block;
+    pointer-events: none;
+  }
+  .dock,
+  .dock.focused {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    border-radius: 24px;
+    width: min(calc(100% - 36px), 410px);
+    min-width: 0;
+    padding: 5px;
+    gap: 0;
+  }
+  .dock em {
+    display: none;
+  }
+  .dock button,
+  .dock button.viewButton {
+    flex: 1;
+    padding: 0 3px;
+    flex-direction: column;
+    min-height: 54px;
+    gap: 4px;
+    border-radius: 18px;
+  }
+  .dock button svg {
+    width: 21px;
+    height: 21px;
+  }
+  .dock.focused button[title] {
+    flex: 0 0 42px;
+  }
+  .dock.focused button:nth-child(4) {
+    flex: 2;
+    max-width: 42vw;
+  }
+  .app .room .controls {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .room:has(.controls) .pad {
+    bottom: 178px;
+  }
+  .pad {
+    left: 20px;
+    bottom: calc(115px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(3, 50px);
+    gap: 6px;
+  }
+  .pad button {
+    width: 50px;
+    height: 50px;
+  }
+  .pad svg {
+    width: 22px;
+    height: 22px;
+  }
+  .catalog:not(.desktop) {
+    padding: 20px 17px max(18px, env(safe-area-inset-bottom));
+  }
+  .catalog:not(.desktop) h1 {
+    font-size: 34px;
+    line-height: 1.2;
+  }
+  .catalog:not(.desktop) .heading {
+    margin: 0 0 16px;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+  .catalog:not(.desktop) .heading h1 {
+    width: auto;
+  }
+  .catalog:not(.desktop) .heading > span {
+    display: block;
+  }
+  .catalog:not(.desktop) .heading .macSwitch,
+  .catalog:not(.desktop) .heading .primary span {
+    display: none;
+  }
+  .catalog:not(.desktop) .heading .primary {
+    margin-left: auto;
+    background: none;
+    color: var(--accent);
+    flex: 0 0 44px;
+    padding: 0;
+    min-height: 42px;
+  }
+  .heading .primary svg {
+    width: 22px;
+    height: 22px;
+  }
+  .catalog:not(.desktop) .filters {
+    grid-template-columns: minmax(0, 1fr) 46px;
+    gap: 10px;
+    margin: 0 0 22px;
+  }
+  .catalog:not(.desktop) .filters.opened {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 46px;
+  }
+  .catalog:not(.desktop) .filters label {
+    grid-column: 1/-2;
+    height: 46px;
+    min-width: 0;
+    padding: 0 13px;
+  }
+  .catalog:not(.desktop) .filters input,
+  .modal label input {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .catalog:not(.desktop) .filters .filterToggle {
+    display: flex;
+  }
+  .catalog:not(.desktop) .filters:not(.opened) :is(.selectField, button:not(.filterToggle)) {
+    display: none;
+  }
+  .catalog:not(.desktop) .filters button[aria-label='Favorites'] {
+    width: 46px;
+  }
+  .catalog:not(.desktop) .filters button[aria-label='Favorites'] span {
+    display: none;
+  }
+  .catalog:not(.desktop) .applied {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: -10px 0 16px;
+  }
+  .applied button {
+    padding: 0 10px;
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--hover);
+    min-height: 36px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .applied svg {
+    width: 14px;
+  }
+  .catalog:not(.desktop) .grid {
+    gap: 14px;
+  }
+  .catalog:not(.desktop) .jacket {
+    height: clamp(165px, 49.5vw, 246px);
+    margin-bottom: 12px;
+  }
+  .catalog:not(.desktop) .jacket .cover {
+    scale: 1;
+    height: 80%;
+    width: auto;
+    aspect-ratio: 2/3;
+  }
+  .catalog:not(.desktop) .jacket {
+    grid-template-rows: 100%;
+  }
+  .inRoom .room .pages {
+    left: 12px;
+  }
+}
+@media (max-width: 380px) {
+  header,
+  .inRoom header {
+    padding: 0 5px;
+  }
+  header nav button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .inRoom header {
+    left: 6px;
+    right: 6px;
+  }
+  .utilities .round,
+  .utilities .round:last-child,
+  .utilities .search {
+    width: 38px;
+  }
+  .dock,
+  .dock.focused {
+    width: calc(100% - 16px);
+  }
+  .readingList h1 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 347px) {
+  header nav button svg {
+    display: none;
+  }
+  .dock.focused button[title] {
+    flex-basis: 36px;
+  }
+  .catalog:not(.desktop) h1 {
+    font-size: 29px;
+  }
+  .inRoom .room .banner:not(:has(button)) {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .inRoom:not(.immersive) {
+    --header: 54px;
+  }
+  .inRoom header {
+    position: relative;
+    inset: auto;
+    height: 54px;
+    border-radius: 0;
+  }
+  .inRoom .room .banner,
+  .inRoom .room .pages {
+    top: 6px;
+  }
+  .room .dock {
+    bottom: 6px;
+    width: max-content;
+    padding: 3px;
+  }
+  .room .dock button {
+    padding: 0 10px;
+    flex-direction: row;
+    min-height: 42px;
+  }
+  .app .room .controls {
+    bottom: 58px;
+  }
+  .room .hint {
+    display: none;
+  }
+  .room .pad,
+  .room:has(.controls) .pad {
+    left: 8px;
+    bottom: 55px;
+    scale: 0.82;
+    transform-origin: left bottom;
+  }
+  .room:has(.controls) .pad {
+    display: none;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .app.hasDetail.inRoom .inspect:not(.veil) .card {
+    max-height: 48%;
+  }
+}

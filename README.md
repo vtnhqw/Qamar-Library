@@ -1,6 +1,6 @@
 # Qalam Library
 
-A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The book photos are in [public/covers](./public/covers). The [Qalam mark](./public/qalam.svg) is used in the header and browser tab. The room and furniture are modeled in code. The [surface textures and Kuala Lumpur panoramas](./public/room) are stored locally. See [image prompts](./room-textures.md) for their origin.
+A personal, local-first catalogue and interactive Three.js room built with React, TypeScript, Vite and Cannon.js. The list of books lives in [books.json](./books.json). The book photos are in [public/covers](./public/covers). The [Qalam mark](./public/qalam.svg) is used in the header and browser tab. The room is a minimalist high-rise Kuala Lumpur condominium with IKEA-inspired white storage, pale oak furniture, fabric seating, slim lighting and nearly floor-to-ceiling corner windows. The room and furniture are modeled in code. The [surface textures and Kuala Lumpur panoramas](./public/room) are stored locally. See [image prompts](./room-textures.md) for their origin.
 
 ## Run on Windows
 
@@ -37,13 +37,19 @@ Edit [books.json](./books.json). Each physical copy needs its own permanent stri
 
 ## Explore
 
-Orbit with a drag. Zoom with the wheel, pinch or +/- controls. Click a book to inspect it and drag to rotate. On a narrow screen tap the row first, then the book. Shelves lets you jump to a topic and pan across its books. Use Esc to step back.
+Orbit with a drag. Zoom with the wheel, pinch or use the +/- controls under **View**. From there you can reset the camera, enter fullscreen where supported or hide the controls. Tap the eye or press Esc to bring them back.
+
+Click a book to inspect it and drag to rotate. On a narrow screen tap the row first, then the book. Hold a finger on a book or piece of furniture for a hint. **Shelves** lets you jump to a topic and pan across its books. Use Esc to step back.
+
+Select the armchair or **More options → Currently reading** to see books in progress. If the list is empty, choose a suggested title to start. Open a book, choose **Reading** and enter the current page. Press Enter or leave the field to save. The bookmark button toggles a saved page. Select a numbered bookmark to jump back to it. Marking a book Unread resets the current page and keeps the bookmarks. These changes are stored in this browser alongside your favorites.
+
+Use **More options → Room sounds** to choose Rain or Fireplace and adjust the volume. Both sounds run locally and start off on every visit.
 
 Qalam follows your device appearance by default. The sun or moon button and the lamps switch the room and the view of Kuala Lumpur between golden hour and night until the next device theme change or reload. In Walk, look left to see the city through the corner windows. Enable reduced motion on your device to skip camera moves and interface transitions.
 
-Click the iMac to approach the screen. Switch between **Full catalogue** and **iMac view** to keep your search and filters. On small displays, use the sliders button to show filters.
+Click the iMac to approach the screen. Switch between **Full catalogue** and **iMac view** to keep your search and filters. On small displays, open **More options** for iMac view and use the sliders beside search to show filters. Ctrl+K (Cmd+K on Mac) searches from the room or focuses the catalogue field. After **Find on shelf**, choose **Catalogue** to return to your results.
 
-In Walk, drag to look and use WASD or the direction pad. Turn around and click or tap the walnut door on the back wall opposite the bookshelves. You can walk onto the landing and back, then tap the doorway from inside the library to close it. Try the lamps, computer, chair, coffee table and wastebasket. In Paper Toss, drag upward and release. Start with a vertical drag about a third of the height of the room. Book Hunt gives you a title to find.
+In Walk, drag to look and use WASD or the direction pad. Turn around and click or tap the pale oak door on the back wall opposite the bookshelves. You can walk onto the landing and back, then tap the doorway from inside the library to close it. Try the lamps, computer, chair, coffee table and wastebasket. In Paper Toss, drag upward and release. Start with a vertical drag about a third of the height of the room. Book Hunt gives you a title to find.
 
 ## Check the app
 
@@ -51,7 +57,8 @@ With Google Chrome installed, run `npm.cmd test` to build the app and run a Play
 
 ## Files
 
-- `main.tsx`, `desk.css` and `style.css` implement the catalogue, overlays and controls.
+- `main.tsx`, `desk.css`, `style.css` and `library.css` implement the catalogue, overlays and controls.
+- `reading.tsx` handles the reading list, progress and bookmarks. `ambience.ts` creates rain and fire sounds with Web Audio.
 - `library.ts` groups books and computes default book styling.
 - `room.ts` models the room. `mac.ts` builds the iMac and its accessories. `occlusion.ts` calculates contact shading on the floor and tabletops from the 3D geometry. `art.ts` draws the print and cover art. `finishes.ts` handles materials and reflections. `upholstery.ts` shapes the upholstery and stitching. `skyline.ts` projects the downtown and residential panoramas across the corner windows, with separate depth for the closer rooftops. `lens.ts` adds contact shadows, highlight roll-off and glow where HDR rendering is supported.
 - `engine.ts` handles camera modes, picking and animation. `toss.ts` loads the physics simulation when you throw the first paper ball.

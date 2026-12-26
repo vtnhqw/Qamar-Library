@@ -288,10 +288,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
   function switchTo(m: Mode, instant = false) {
     // A time-based move makes the last few centimetres predictable on slower GPUs.
     flight =
-      m === 'Mac' || (mode === 'Mac' && m === 'Orbit')
+      m === 'Mac' || (m !== mode && m !== 'Toss') || m === 'Shelf'
         ? {
             start: performance.now(),
-            duration: instant ? 0 : m === 'Mac' ? 720 : 540,
+            duration: instant ? 0 : m === 'Mac' ? 720 : m === 'Shelf' && mode === 'Shelf' ? 420 : 540,
             position: camera.position.clone(),
             orientation: camera.quaternion.clone(),
             fov: camera.fov,
@@ -301,6 +301,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
     env.screen.visible = true
     macReady = false
     keys.clear()
+    cancelHold()
     pointers.clear()
     showTip(null)
     send('mode', m)
@@ -403,6 +404,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
     moved = false
   const abort = new AbortController(),
     opts = { signal: abort.signal }
+  let holdTimer = 0
+  function cancelHold() {
+    window.clearTimeout(holdTimer)
+  }
   function zoom(step: number) {
     if (mode === 'Orbit') distance = clamp(distance + step, 3.8, 7.42)
     if (mode === 'Walk') walkFov = clamp(walkFov + step * 12, 31, 78)
@@ -418,6 +423,16 @@ export function build(el: HTMLCanvasElement, send: Action) {
       downY = e.clientY
       moved = pointers.size > 1
       showTip(null)
+      cancelHold()
+      if (!moved && !selected && e.pointerType === 'touch' && mode !== 'Toss') {
+        holdTimer = window.setTimeout(() => {
+          const object = pick(e)
+          if (object) {
+            moved = true
+            showTip(object, e)
+          }
+        }, 480)
+      }
     },
     opts,
   )
@@ -442,6 +457,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
       p[1] = e.clientY
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) moved = true
       if (!moved || other) return
+      cancelHold()
+      if (hover) showTip(null)
       if (selected) {
         bookYaw += dx * 0.012
         bookPitch = clamp(bookPitch + dy * 0.009, -1.1, 1.1)
@@ -462,6 +479,8 @@ export function build(el: HTMLCanvasElement, send: Action) {
   el.addEventListener(
     'pointerup',
     (e) => {
+      cancelHold()
+      if (e.pointerType === 'touch') showTip(null)
       if (!pointers.delete(e.pointerId) || selected) return
       if (mode === 'Toss') {
         send('aim', null)
@@ -473,6 +492,7 @@ export function build(el: HTMLCanvasElement, send: Action) {
   el.addEventListener(
     'pointercancel',
     () => {
+      cancelHold()
       pointers.clear()
       send('aim', null)
     },
@@ -491,8 +511,10 @@ export function build(el: HTMLCanvasElement, send: Action) {
   )
   function key(k: string, on: boolean) {
     if (!['w', 's', 'a', 'd', 'arrowright', 'arrowleft', 'arrowup', 'arrowdown'].includes(k)) return
-    if (on) keys.add(k)
-    else keys.delete(k)
+    if (on) {
+      if (!keys.size) send('move')
+      keys.add(k)
+    } else keys.delete(k)
     dirty = true
   }
   window.addEventListener(
@@ -598,17 +620,20 @@ export function build(el: HTMLCanvasElement, send: Action) {
       fov = T.MathUtils.radToDeg(2 * Math.atan((panelWidth * height) / (2 * depth * frameWidth)))
       goal.copy(env.screen.localToWorld(vec(0, -103, depth)))
     } else if (mode === 'Orbit') {
-      fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(0.352, Math.min(0.575, 0.757 / camera.aspect))))
-      goal.set(
-        clamp(distance * Math.sin(yaw), -3.74, 3.74),
-        clamp(2.32 + pitch * distance, 1.77, 3.27),
-        -1.83 + distance * Math.cos(yaw),
-      )
-      // Keep the skyline and reading corner in the portrait opening shot.
-      // Dragging still reaches both ends of the cabinet.
+      // In portrait, look across the bookcase with room for the left window.
+      // Pan the target as well as turning to reach the chair and desk.
       const portrait = 1 - T.MathUtils.smoothstep(camera.aspect, 0.58, 1.2)
-      const pan = portrait * (-2.8 + Math.max(0, openingAngle - yaw) * 7.6)
-      target.set(-0.38 + pan, 1.22, -1.83)
+      const angle = yaw + portrait * 0.309
+      const radius = distance + portrait * 0.196
+      const halfHeight = clamp(0.757 / camera.aspect, 0.352, Math.max(0.577, 0.266 / camera.aspect))
+      fov = T.MathUtils.radToDeg(2 * Math.atan(halfHeight))
+      goal.set(
+        clamp(radius * Math.sin(angle), -3.74, 3.74),
+        clamp(2.32 - 0.12 * portrait + pitch * distance, 1.77, 3.27),
+        -1.83 + radius * Math.cos(angle),
+      )
+      const pan = clamp((yaw - openingAngle) * 10, -2.6, 3.8)
+      target.set(-0.38 + portrait * (pan - 0.52), 1.22 + 0.12 * portrait, -1.83)
     } else if (mode === 'Walk') {
       goal.copy(walkPos)
       fov = walkFov
@@ -790,11 +815,13 @@ export function build(el: HTMLCanvasElement, send: Action) {
       env.redraw()
     },
     pause() {
+      cancelHold()
       keys.clear()
       pointers.clear()
       showTip(null)
     },
     destroy() {
+      cancelHold()
       abort.abort()
       ro.disconnect()
       cancelAnimationFrame(raf)

@@ -325,38 +325,9 @@
 }
 
 @media (max-width: 740px) {
-  .heading:not(.desktop .heading) {
-    flex-wrap: wrap;
-  }
-  .heading .macSwitch,
-  .heading .macSwitch + .primary {
-    font-size: 13px;
-    flex: 1;
-    padding: 0 8px;
-  }
-  .heading:has(.macSwitch) h1 {
-    width: 100%;
-  }
   .dock.focused button:nth-child(4) {
     flex-direction: row;
     max-width: 37vw;
-  }
-  .controls {
-    flex-direction: row;
-    bottom: 85px;
-    right: 12px;
-  }
-  .controls em {
-    width: 1px;
-    height: 20px;
-  }
-  .room:has(.pad) .controls {
-    bottom: 194px;
-    flex-direction: column;
-  }
-  .room:has(.pad) .controls em {
-    width: 20px;
-    height: 1px;
   }
   .rotate {
     bottom: auto;
@@ -373,11 +344,6 @@
     top: auto;
   }
 
-  .room:has(.pad) .controls,
-  .controls {
-    bottom: 63px;
-    flex-direction: row;
-  }
 }
 @media (max-height: 420px) {
   .rotate {

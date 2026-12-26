@@ -50,14 +50,12 @@ try {
     'kl-night',
     'district-day',
     'district-night',
-    'park',
     'leaf',
     'walnut',
-    'leather',
     'plaster',
     'linen',
-    'rug',
   ]) {
+    assert.ok(existsSync('public/room/' + asset + '.webp'), 'Missing room image file ' + asset)
     assert.ok(requests.has('/room/' + asset + '.webp'), 'Missing room texture ' + asset)
   }
   assert.equal(
@@ -70,6 +68,32 @@ try {
   await p.emulateMedia({ colorScheme: 'dark' })
   await button('Day mode').waitFor()
   await click('Day mode')
+  await click('View')
+  await click('Zoom in')
+  await click('Hide controls')
+  assert.equal(await p.locator('.dock').count(), 0)
+  await p.keyboard.press('Escape')
+  await button('View').waitFor()
+  await click('More options')
+  const options = p.getByRole('dialog', { name: 'Library options' })
+  await options.getByRole('button', { name: 'Night mode' }).click()
+  await options.getByRole('button', { name: 'Day mode' }).click()
+  await click('Rain')
+  await p.getByLabel('Volume').fill('21')
+  await click('Fireplace')
+  assert.equal(await p.getByLabel('Volume').inputValue(), '21')
+  await click('Off')
+  await click('Currently reading')
+  await p.locator('.readingList').waitFor()
+  if (await p.locator('.markReading').count()) {
+    await p.locator('.markReading').first().click()
+    await p.locator('.readingPage').first().waitFor()
+    await p.locator('.readingBook').first().click()
+    await click('Unread')
+    await click('Close')
+  }
+  await click('3D Room')
+  console.log('View controls, ambience and armchair passed')
   await click('Shelves')
   await p.locator('.line').first().hover()
   assert.ok(
@@ -89,6 +113,8 @@ try {
   )
   await click('Catalogue')
   assert.equal(await p.locator('article').count(), books.length)
+  await p.keyboard.press('Control+k')
+  assert.ok(await p.locator('.filters input').evaluate((el) => el === document.activeElement))
   await click('iMac view')
   const desktop = p.locator('.desktop')
   await desktop.waitFor()
@@ -130,7 +156,17 @@ try {
   console.log('iMac filters, full catalogue and resizing passed')
   await p.locator('article').last().locator('.item').click()
   await click('Reading')
+  const savedPage = String(Math.min(42, sample.pages ?? 42))
+  await p.getByLabel('Current page').fill(savedPage)
+  await click('Bookmark page')
+  await button('Go to page ' + savedPage).waitFor()
   await p.locator('.card .top button').first().click()
+  await click('Find on shelf')
+  await button(sample.category).waitFor()
+  await click('Catalogue')
+  assert.equal(await p.locator('.toast').count(), 0)
+  assert.equal(await p.locator('.filters input').inputValue(), sample.title)
+  await p.locator('article .item').last().click()
   await click('Find on shelf')
   await button(sample.category).waitFor()
   console.log('Catalogue to shelf passed')
@@ -170,11 +206,29 @@ try {
   await p.setViewportSize({ width: 390, height: 844 })
   await p.reload()
   await p.locator('.dock').waitFor()
+  await click('Walk')
+  await p.getByText('Hold an arrow to move. Drag to look.').waitFor()
+  await button('Move forward').click()
+  assert.equal(await p.locator('.banner').count(), 0)
+  await click('Orbit')
   await click('Catalogue')
+  assert.ok(!(await topic.isVisible()))
+  await click('Filters')
+  await topic.selectOption(sample.category)
+  await click('Filters')
   await p.locator('.filters input').fill(sample.title)
   const item = p.locator('article').last()
-  assert.match(await item.innerText(), /Reading/)
+  assert.equal(await item.locator('[data-status]').getAttribute('data-status'), 'Reading')
+  assert.match(await item.innerText(), new RegExp('Page ' + savedPage))
   assert.equal(await item.locator('.liked').count(), Number(!sample.favorite))
+  await item.locator('.item').click()
+  assert.equal(await p.getByLabel('Current page').inputValue(), savedPage)
+  await button('Go to page ' + savedPage).waitFor()
+  await click('Close')
+  await click('3D Room')
+  await click('Catalogue')
+  assert.equal(await topic.inputValue(), sample.category)
+  assert.equal(await p.locator('.filters input').inputValue(), sample.title)
   console.log('Browser persistence passed')
   await click('3D Room')
   await click('Shelves')

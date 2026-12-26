@@ -9,6 +9,12 @@ import {
   Sun,
   Moon,
   CircleHelp,
+  Ellipsis,
+  Hand,
+  Eye,
+  EyeOff,
+  Volume2,
+  Armchair,
   Orbit,
   Footprints,
   Gamepad2,
@@ -52,15 +58,26 @@ import {
   color,
   ink,
   type Book,
+  type Flags,
   type Settings,
 } from './library'
 import type { Engine } from './engine'
+import { PageTracker, Progress, ReadingList } from './reading'
+import { useAmbience } from './ambience'
 
 import './style.css'
 import './desk.css'
+import './library.css'
 
 const deviceTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const touch = window.matchMedia('(pointer: coarse), (max-width: 740px)')
+const directions = [
+  ['w', 'forward', MoveUp],
+  ['a', 'left', MoveLeft],
+  ['s', 'back', MoveDown],
+  ['d', 'right', MoveRight],
+] as const
 const topicIcons: Record<string, typeof BookOpen> = {
   'Personal Growth': Sprout,
   Investing: ChartNoAxesCombined,
@@ -111,6 +128,23 @@ function App() {
     engine = useRef<Engine | null>(null),
     events = useRef<(s: string, v?: any) => void>(() => {})
   const surface = useRef<HTMLElement>(null)
+  const catalogueScroll = useRef(0)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const viewButton = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const [controls, showControls] = useState(false)
+  const [immersive, immerse] = useState(false)
+  const [chair, setChair] = useState(false)
+  const [hint, setHint] = useState(() => {
+    try {
+      return !localStorage.getItem('qalam.explored')
+    } catch {
+      return true
+    }
+  })
+  const [walkHint, setWalkHint] = useState(true)
+  const [isTouch, setTouch] = useState(touch.matches)
+  const { sound, volume, play, adjust } = useAmbience()
   const [screen, setScreen] = useState<{ width: number; height: number; top: number; left: number }>()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [expanded, expand] = useState(false)
@@ -150,7 +184,7 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => say(''), 2800)
   }
-  function save(b: Book, value: object) {
+  function save(b: Book, value: Flags) {
     const next = { ...prefs, [b.id]: { ...prefs[b.id], ...value } }
     setPrefs(next)
     try {
@@ -160,6 +194,8 @@ function App() {
     }
   }
   function close() {
+    showControls(false)
+    immerse(false)
     flip(false)
     pop('')
     choose(undefined)
@@ -169,24 +205,43 @@ function App() {
   }
   function home() {
     close()
+    setChair(false)
     setCatalog(false)
     setHunt(undefined)
     engine.current?.switchTo('Orbit')
   }
-  function clearFilters(reading = false) {
+  function clearFilters() {
     search('')
     filter('')
-    show(reading ? 'Reading' : '')
+    show('')
     like(false)
     setFiltersOpen(false)
   }
   function catalogue(reading = false) {
     home()
-    clearFilters(reading)
+    setChair(reading)
     setCatalog(true)
+  }
+  function browseAll() {
+    catalogueScroll.current = 0
+    clearFilters()
+    catalogue()
+  }
+  function explore() {
+    showControls(false)
+    if (mode === 'Walk') setWalkHint(false)
+    if (mode === 'Orbit' && hint) {
+      setHint(false)
+      try {
+        localStorage.setItem('qalam.explored', '1')
+      } catch {
+        /* session only */
+      }
+    }
   }
   function enterMac() {
     close()
+    setChair(false)
     setScreen(undefined)
     setDocking(catalog)
     expand(false)
@@ -196,6 +251,7 @@ function App() {
   }
   function panel(name: string) {
     close()
+    say('')
     engine.current?.pause()
     pop(name)
   }
@@ -217,6 +273,7 @@ function App() {
   }
   function find(b: Book) {
     close()
+    setChair(false)
     setHunt(undefined)
     setCatalog(false)
     engine.current?.focus(rowOf(b), b)
@@ -228,6 +285,11 @@ function App() {
   }
   function escape() {
     if (popup || detail) close()
+    else if (controls || immersive) {
+      showControls(false)
+      immerse(false)
+      requestAnimationFrame(() => viewButton.current?.focus())
+    } else if (chair) catalogue()
     else if (mode === 'Mac') {
       if (expanded) expand(false)
       else home()
@@ -244,7 +306,14 @@ function App() {
         })
         break
       case 'mode':
+        say('')
         setMode(v)
+        showControls(false)
+        if (v === 'Shelf') explore()
+        if (v === 'Walk') setWalkHint(true)
+        break
+      case 'move':
+        setWalkHint(false)
         break
       case 'page':
         setPage(v)
@@ -284,12 +353,17 @@ function App() {
         escape()
         break
       case 'search':
-        panel('search')
+        if (!popup && !detail && searchInput.current) {
+          searchInput.current.focus()
+          searchInput.current.select()
+        } else panel('search')
         break
     }
   }
   useEffect(() => {
     const syncTheme = () => setNight(deviceTheme.matches)
+    const syncTouch = () => setTouch(touch.matches)
+    touch.addEventListener('change', syncTouch)
     deviceTheme.addEventListener('change', syncTheme)
     let active = true
     import('./engine')
@@ -315,6 +389,7 @@ function App() {
     document.addEventListener('fullscreenchange', check)
     return () => {
       active = false
+      touch.removeEventListener('change', syncTouch)
       deviceTheme.removeEventListener('change', syncTheme)
       window.clearTimeout(timer.current)
       engine.current?.destroy()
@@ -358,6 +433,24 @@ function App() {
   const showPage = catalog && (!onScreen || docking)
   const view = showPage ? 'page' : onScreen && screen ? 'monitor' : 'room'
   useLayoutEffect(() => {
+    if (popup || detail) return
+    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+    opener.current = null
+  }, [popup, detail])
+  useLayoutEffect(() => {
+    const page = surface.current
+    if (!page || view !== 'page') return
+    page.scrollTop = chair ? 0 : catalogueScroll.current
+  }, [view, chair])
+  useEffect(() => {
+    if (!controls) return
+    function dismiss(e: PointerEvent) {
+      if (!(e.target as Element).closest('.controls, .viewButton')) showControls(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [controls])
+  useLayoutEffect(() => {
     const before = previous.current
     previous.current = view
     if (reduceMotion.matches || view === before) return
@@ -399,9 +492,24 @@ function App() {
       <Heart fill={liked(b, prefs) ? 'currentColor' : 'none'} />
     </button>
   )
+  const inRoom = !catalog && !mac
+  const showSound = sound !== 'Off'
   return (
-    <div className={night ? 'app night' : 'app'}>
-      <header inert={!!popup || !!detail}>
+    <div
+      className={[
+        'app',
+        night && 'night',
+        inRoom && 'inRoom',
+        immersive && 'immersive',
+        detail && 'hasDetail',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onClickCapture={(e) => {
+        if (!popup && !detail) opener.current = (e.target as Element).closest('button')
+      }}
+    >
+      <header inert={!!popup || !!detail || immersive}>
         <button className="brand" aria-label="Qalam Library home" onClick={home} disabled={error}>
           <img src="/qalam.svg" width="36" height="36" alt="" />
           Qalam<span>Library</span>
@@ -421,30 +529,52 @@ function App() {
           <nav>
             <button
               disabled={error}
+              aria-label="3D Room"
               aria-pressed={!catalog}
               className={!catalog ? 'active' : ''}
               onClick={home}
             >
               <Box />
-              3D Room
+              <span>
+                <span className="roomLabel">3D </span>Room
+              </span>
             </button>
-            <button aria-pressed={catalog} className={catalog ? 'active' : ''} onClick={() => catalogue()}>
+            <button
+              aria-pressed={catalog && !chair}
+              className={catalog && !chair ? 'active' : ''}
+              onClick={() => catalogue()}
+            >
               <LibraryBig />
               Catalogue
             </button>
           </nav>
         )}
         <div className="utilities">
-          <button className="search" title="Search books" onClick={() => panel('search')}>
-            <Search />
-            <span>Search books...</span>
-            <kbd>{mobile ? '⌘' : 'Ctrl'} K</kbd>
-          </button>
-          <button className="round" title={night ? 'Day mode' : 'Night mode'} onClick={toggleLight}>
+          {!catalog && (
+            <button
+              className="search"
+              aria-label="Search books"
+              title="Search books"
+              onClick={() => panel('search')}
+            >
+              <Search />
+              <span>Search books...</span>
+              <kbd>{mobile ? '⌘' : 'Ctrl'} K</kbd>
+            </button>
+          )}
+          <button
+            className="round themeSwitch"
+            title={night ? 'Day mode' : 'Night mode'}
+            onClick={toggleLight}
+          >
             {night ? <Sun /> : <Moon />}
           </button>
-          <button className="round" title="Help" onClick={() => panel('help')}>
-            <CircleHelp />
+          <button
+            className={'round moreButton' + (showSound ? ' playing' : '')}
+            title="More options"
+            onClick={() => panel('more')}
+          >
+            <Ellipsis />
           </button>
         </div>
       </header>
@@ -453,14 +583,14 @@ function App() {
           inert={!!popup || catalog}
           className={'room ' + (showPage ? 'hidden' : '') + (mac ? ' atDesk' : '')}
         >
-          <canvas ref={canvas} aria-label="Interactive reading room" />
+          <canvas ref={canvas} aria-label="Interactive reading room" onPointerDown={explore} />
           {!ready && (
             <div className="loading">
               <img src="/qalam.svg" width="38" height="38" alt="" />
               Opening the library…
             </div>
           )}
-          {tip && !detail && !popup && (
+          {tip && !detail && !popup && !immersive && (
             <div
               className="tip"
               role="tooltip"
@@ -473,7 +603,12 @@ function App() {
               <small>{tip.sub}</small>
             </div>
           )}
-          {!detail && ready && !mac && (
+          {immersive && (
+            <button className="restore bar" title="Show controls" onClick={() => immerse(false)}>
+              <Eye />
+            </button>
+          )}
+          {!immersive && !detail && ready && !mac && (
             <>
               {pages > 1 && !toss && (
                 <div className="pages bar">
@@ -489,7 +624,7 @@ function App() {
                   </button>
                 </div>
               )}
-              {(walk || hunt || toss) && (
+              {((walk && walkHint) || hunt || toss) && (
                 <div className="banner bar">
                   {hunt ? (
                     <>
@@ -512,7 +647,7 @@ function App() {
                   ) : (
                     <>
                       <Footprints />
-                      WASD to move · Drag to look
+                      {isTouch ? 'Hold an arrow to move. Drag to look.' : 'WASD to move · Drag to look'}
                     </>
                   )}
                 </div>
@@ -530,15 +665,17 @@ function App() {
               )}
               {walk && (
                 <div className="pad">
-                  {[
-                    ['w', MoveUp],
-                    ['a', MoveLeft],
-                    ['s', MoveDown],
-                    ['d', MoveRight],
-                  ].map(([k, Icon]: any) => (
+                  {directions.map(([k, direction, Icon]) => (
                     <button
                       key={k}
-                      aria-label={'Move ' + k}
+                      aria-label={'Move ' + direction}
+                      onKeyDown={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') engine.current?.key(k, true)
+                      }}
+                      onKeyUp={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') engine.current?.key(k, false)
+                      }}
+                      onBlur={() => engine.current?.key(k, false)}
                       onPointerDown={(e) => {
                         e.currentTarget.setPointerCapture(e.pointerId)
                         engine.current?.key(k, true)
@@ -552,10 +689,18 @@ function App() {
               )}
               {!toss && (
                 <>
-                  {orbit && (
+                  {orbit && !hunt && (!isTouch || hint) && (
                     <div className="hint">
-                      <Mouse />
-                      Drag to orbit <i /> Scroll to zoom
+                      {isTouch ? (
+                        <>
+                          <Hand /> Tap a shelf to see its books
+                        </>
+                      ) : (
+                        <>
+                          <Mouse />
+                          Drag to orbit <i /> Scroll to zoom
+                        </>
+                      )}
                     </div>
                   )}
                   <div className={shelf ? 'dock bar focused' : 'dock bar'}>
@@ -605,31 +750,54 @@ function App() {
                         </button>
                       </>
                     )}
+                    <button
+                      className={'viewButton' + (controls ? ' active' : '')}
+                      ref={viewButton}
+                      aria-expanded={controls}
+                      onClick={() => showControls(!controls)}
+                    >
+                      <SlidersHorizontal />
+                      View
+                    </button>
                   </div>
-                  <div className="controls bar">
-                    <button title="Zoom out" onClick={() => engine.current?.zoom(0.6)}>
-                      <Minus />
-                    </button>
-                    <button title="Zoom in" onClick={() => engine.current?.zoom(-0.6)}>
-                      <Plus />
-                    </button>
-                    <em />
-                    <button title="Reset view" onClick={home}>
-                      <RotateCcw />
-                    </button>
-                    {document.fullscreenEnabled && (
-                      <button
-                        title="Fullscreen"
-                        onClick={() =>
-                          document.fullscreenElement
-                            ? document.exitFullscreen()
-                            : document.documentElement.requestFullscreen()
-                        }
-                      >
-                        {full ? <Minimize /> : <Maximize />}
+                  {controls && (
+                    <div className="controls bar" role="group" aria-label="View controls">
+                      <button title="Zoom out" onClick={() => engine.current?.zoom(0.6)}>
+                        <Minus />
                       </button>
-                    )}
-                  </div>
+                      <button title="Zoom in" onClick={() => engine.current?.zoom(-0.6)}>
+                        <Plus />
+                      </button>
+                      <em />
+                      <button title="Reset view" onClick={home}>
+                        <RotateCcw />
+                      </button>
+                      <button
+                        title="Hide controls"
+                        onClick={() => {
+                          showControls(false)
+                          immerse(true)
+                        }}
+                      >
+                        <EyeOff />
+                      </button>
+                      <button title="Room sounds" onClick={() => panel('more')}>
+                        <Volume2 />
+                      </button>
+                      {document.fullscreenEnabled && (
+                        <button
+                          title={full ? 'Exit fullscreen' : 'Fullscreen'}
+                          onClick={() =>
+                            document.fullscreenElement
+                              ? document.exitFullscreen()
+                              : document.documentElement.requestFullscreen()
+                          }
+                        >
+                          {full ? <Minimize /> : <Maximize />}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </>
@@ -639,95 +807,140 @@ function App() {
         {view !== 'room' && (
           <section
             ref={surface}
+            onScroll={(e) => {
+              if (showPage && !chair) catalogueScroll.current = e.currentTarget.scrollTop
+            }}
             className={view === 'monitor' ? 'catalog desktop' : 'catalog'}
             style={view === 'monitor' ? screen : undefined}
             inert={!!detail || !!popup}
           >
             {error && <p>3D is unavailable. Enable WebGL in your browser to open the room.</p>}
-            <div className="heading">
-              <h1>Catalogue</h1>
-              <span>
-                {results.length} {results.length === 1 ? 'book' : 'books'}
-              </span>
-              {showPage && ready && (
-                <button className="macSwitch" onClick={() => (mac ? expand(false) : enterMac())}>
-                  <Monitor />
-                  iMac view
-                </button>
-              )}
-              <button className="primary" disabled={!books.length} onClick={() => open(random())}>
-                <Shuffle />
-                Surprise me
-              </button>
-            </div>
-            <div className={filtersOpen ? 'filters opened' : 'filters'}>
-              <label>
-                <Search />
-                <input
-                  value={query}
-                  aria-label="Search catalogue"
-                  placeholder="Title, author or topic"
-                  onChange={(e) => search(e.target.value)}
-                />
-              </label>
-
-              <button
-                className={'filterToggle' + (topic || status || fav ? ' active' : '')}
-                aria-label="Filters"
-                aria-expanded={filtersOpen}
-                onClick={() => setFiltersOpen(!filtersOpen)}
-              >
-                <SlidersHorizontal />
-              </button>
-              <FilterSelect
-                label="Topic"
-                placeholder="All topics"
-                options={topics}
-                value={topic}
-                change={filter}
-              />
-              <FilterSelect
-                label="Reading status"
-                placeholder="All statuses"
-                options={statuses}
-                value={status}
-                change={show}
-              />
-              <button
-                aria-label="Favorites"
-                aria-pressed={fav}
-                className={fav ? 'active' : ''}
-                onClick={() => like(!fav)}
-              >
-                <Heart />
-                <span>Favorites</span>
-              </button>
-            </div>
-            <div className="grid">
-              {results.map((b) => (
-                <article key={b.id}>
-                  <button className="item" onClick={() => open(b)}>
-                    <div
-                      className="jacket"
-                      style={{ backgroundColor: `color-mix(in srgb, ${color(b)} 12%, var(--soft))` }}
-                    >
-                      {jacket(b)}
-                    </div>
-                    <b>{b.title}</b>
-                    <small>{b.author}</small>
-                    <span>{statusOf(b, prefs)}</span>
+            {chair ? (
+              <ReadingList prefs={prefs} save={save} open={open} browse={browseAll} cover={jacket} />
+            ) : (
+              <>
+                <div className="heading">
+                  <h1>Catalogue</h1>
+                  <span>
+                    {results.length} {results.length === 1 ? 'book' : 'books'}
+                  </span>
+                  {showPage && ready && (
+                    <button className="macSwitch" onClick={() => (mac ? expand(false) : enterMac())}>
+                      <Monitor />
+                      iMac view
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    aria-label="Surprise me"
+                    title="Surprise me"
+                    disabled={!books.length}
+                    onClick={() => open(random())}
+                  >
+                    <Shuffle />
+                    <span>Surprise me</span>
                   </button>
-                  {heart(b)}
-                </article>
-              ))}
-            </div>
-            {!results.length && (
-              <center>
-                <p>No matching books</p>
-                <button className="primary" onClick={() => clearFilters()}>
-                  Clear filters
-                </button>
-              </center>
+                </div>
+                <div className={filtersOpen ? 'filters opened' : 'filters'}>
+                  <label>
+                    <Search />
+                    <input
+                      ref={searchInput}
+                      type="search"
+                      value={query}
+                      aria-label="Search catalogue"
+                      placeholder="Title, author or topic"
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </label>
+
+                  <button
+                    className={'filterToggle' + (topic || status || fav ? ' active' : '')}
+                    aria-label="Filters"
+                    aria-expanded={filtersOpen}
+                    onClick={() => setFiltersOpen(!filtersOpen)}
+                  >
+                    <SlidersHorizontal />
+                  </button>
+                  <FilterSelect
+                    label="Topic"
+                    placeholder="All topics"
+                    options={topics}
+                    value={topic}
+                    change={filter}
+                  />
+                  <FilterSelect
+                    label="Reading status"
+                    placeholder="All statuses"
+                    options={statuses}
+                    value={status}
+                    change={show}
+                  />
+                  <button
+                    aria-label="Favorites"
+                    aria-pressed={fav}
+                    className={fav ? 'active' : ''}
+                    onClick={() => like(!fav)}
+                  >
+                    <Heart />
+                    <span>Favorites</span>
+                  </button>
+                </div>
+                {!filtersOpen && (topic || status || fav) && (
+                  <div className="applied">
+                    {topic && (
+                      <button onClick={() => filter('')} aria-label={'Remove ' + topic + ' filter'}>
+                        {topic}
+                        <X />
+                      </button>
+                    )}
+                    {status && (
+                      <button onClick={() => show('')} aria-label={'Remove ' + status + ' filter'}>
+                        {status}
+                        <X />
+                      </button>
+                    )}
+                    {fav && (
+                      <button onClick={() => like(false)} aria-label="Remove favorites filter">
+                        Favorites
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="grid">
+                  {results.map((b) => (
+                    <article key={b.id}>
+                      <button className="item" onClick={() => open(b)}>
+                        <div
+                          className="jacket"
+                          style={{ backgroundColor: `color-mix(in srgb, ${color(b)} 12%, var(--soft))` }}
+                        >
+                          {jacket(b)}
+                        </div>
+                        <b>{b.title}</b>
+                        <small>{b.author}</small>
+                        <span data-status={statusOf(b, prefs)}>
+                          {statusOf(b, prefs) === 'Reading' && showPage ? (
+                            <Progress book={b} flags={prefs[b.id]} />
+                          ) : (
+                            statusOf(b, prefs)
+                          )}
+                        </span>
+                      </button>
+                      {heart(b)}
+                    </article>
+                  ))}
+                </div>
+                {!results.length && (
+                  <center>
+                    <p>No matching books</p>
+                    <button className="primary" onClick={() => clearFilters()}>
+                      Clear filters
+                    </button>
+                  </center>
+                )}
+              </>
             )}
           </section>
         )}
@@ -784,13 +997,19 @@ function App() {
                   {statuses.map((s) => (
                     <button
                       key={s}
+                      aria-pressed={statusOf(detail, prefs) === s}
                       className={statusOf(detail, prefs) === s ? 'active' : ''}
-                      onClick={() => save(detail, { status: s })}
+                      onClick={() =>
+                        save(detail, { status: s, ...(s === 'Unread' ? { page: undefined } : {}) })
+                      }
                     >
                       {s}
                     </button>
                   ))}
                 </div>
+                {statusOf(detail, prefs) === 'Reading' && (
+                  <PageTracker key={detail.id} book={detail} flags={prefs[detail.id]} save={save} />
+                )}
                 <button className="primary wide" disabled={!ready} onClick={() => find(detail)}>
                   <MapPin />
                   Find on shelf <ArrowRight />
@@ -810,9 +1029,13 @@ function App() {
               <div className="top">
                 <h2 id="panel-title">
                   {
-                    { search: 'Find a book', help: 'Room guide', games: 'Games', shelves: 'Browse shelves' }[
-                      popup
-                    ]
+                    {
+                      search: 'Find a book',
+                      help: 'Room guide',
+                      games: 'Games',
+                      shelves: 'Browse shelves',
+                      more: 'Library options',
+                    }[popup]
                   }
                 </h2>
                 <button autoFocus={popup !== 'search'} title="Close" className="round" onClick={close}>
@@ -838,6 +1061,70 @@ function App() {
                 className={'panelBody scrollArea ' + popup + 'Panel'}
                 tabIndex={popup === 'help' ? 0 : undefined}
               >
+                {popup === 'more' && (
+                  <>
+                    <button className="line" onClick={() => catalogue(true)}>
+                      <Armchair />
+                      <span>Currently reading</span>
+                      <ChevronRight />
+                    </button>
+                    {ready && !onScreen && (
+                      <button
+                        className="line"
+                        onClick={() => {
+                          close()
+                          if (mac) expand(false)
+                          else enterMac()
+                        }}
+                      >
+                        <Monitor />
+                        <span>iMac view</span>
+                        <ChevronRight />
+                      </button>
+                    )}
+                    <button className="line" onClick={toggleLight}>
+                      {night ? <Sun /> : <Moon />}
+                      <span>{night ? 'Day mode' : 'Night mode'}</span>
+                    </button>
+                    <button className="line" onClick={() => panel('help')}>
+                      <CircleHelp />
+                      <span>Room guide</span>
+                      <ChevronRight />
+                    </button>
+                    <div className="sounds">
+                      <h3>Room sounds</h3>
+                      <div className="states">
+                        {(['Off', 'Rain', 'Fireplace'] as const).map((s) => (
+                          <button
+                            key={s}
+                            className={sound === s ? 'active' : ''}
+                            aria-pressed={sound === s}
+                            onClick={() => {
+                              if (s !== sound)
+                                void play(s).catch(() => note('Audio is unavailable in this browser.'))
+                            }}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                      {showSound && (
+                        <label>
+                          <Volume2 />
+                          <input
+                            aria-label="Volume"
+                            type="range"
+                            value={volume}
+                            min="0"
+                            max="100"
+                            onChange={(e) => adjust(Number(e.target.value))}
+                          />
+                          {volume}%
+                        </label>
+                      )}
+                    </div>
+                  </>
+                )}
                 {popup === 'search' && (
                   <>
                     {matches.map((b) => (
@@ -905,20 +1192,22 @@ function App() {
                     <h3>Explore the room</h3>
                     <p>
                       Drag to change the angle. Pinch or scroll to zoom. In Walk, use WASD or the on-screen
-                      arrows and drag to look around.
+                      arrows and drag to look around. View includes zoom, fullscreen and the option to hide
+                      controls. Tap the eye or press Esc to show them again.
                     </p>
                     <h3>Browse books</h3>
                     <p>
                       Hover over a spine or tap a shelf to move closer. Drag across the shelf and select a
                       book to inspect it. Drag to rotate it or choose Back cover. A red ribbon marks a book in
-                      progress. Use Esc to step back.
+                      progress. Choose Reading to save your page and add bookmarks. Use Esc to step back.
                     </p>
                     <h3>Try the furniture</h3>
                     <p>
                       The room follows your device appearance. Use the lamp or the sun and moon button for a
-                      temporary change. Click the iMac to browse, the armchair for current reads, or the
-                      coffee table for a surprise. In Walk, turn around to find the door opposite
-                      the shelves. Tap it to open it and step onto the landing.
+                      temporary change. Hold a finger on an object to see what it does. Select the iMac to
+                      browse, the armchair for current reads, or the coffee table for a surprise. In Walk,
+                      turn around to find the door opposite the shelves. Tap it to open it and step onto the
+                      landing.
                     </p>
                     <h3>Your collection</h3>
                     <p>

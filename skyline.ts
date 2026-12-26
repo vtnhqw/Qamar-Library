@@ -4,7 +4,7 @@ import * as T from 'three'
 // Angular scale stays constant across each photo, including the outer panes.
 export function skyline(invalidate: () => void) {
   const loader = new T.TextureLoader()
-  const maps = ['kl-day', 'kl-night', 'district-day', 'district-night', 'park'].map((name) => {
+  const maps = ['kl-day', 'kl-night', 'district-day', 'district-night'].map((name) => {
     const map = loader.load('/room/' + name + '.webp', invalidate)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
@@ -16,7 +16,6 @@ export function skyline(invalidate: () => void) {
       night: { value: maps[1] },
       suburbsDay: { value: maps[2] },
       suburbsNight: { value: maps[3] },
-      ground: { value: maps[4] },
       blend: { value: 0 },
     },
     vertexShader: `
@@ -32,7 +31,7 @@ export function skyline(invalidate: () => void) {
     fragmentShader: `
       varying vec3 point;
       varying vec2 pane;
-      uniform sampler2D day, night, suburbsDay, suburbsNight, ground;
+      uniform sampler2D day, night, suburbsDay, suburbsNight;
       uniform float blend;
 
       // Intersect the viewing ray with a vertical cylinder. Translation
@@ -68,15 +67,13 @@ export function skyline(invalidate: () => void) {
         downtown = mix(downtown, blue, smoothstep(.888,1.,center.y));
         vec3 suburbs = mix(district(hills), blue, smoothstep(.84,1.,hills.y));
 
-        // Look down onto a horizontal park 60 m below the apartment. All
-        // visible ground intersections fit within the 460 m aerial photo.
-        float t = (60. + cameraPosition.y) / max(.26, -ray.y);
-        vec2 park = .5 + (cameraPosition.xz + t * ray.xz) / 460.;
-        vec3 canopy = texture2D(ground, park).rgb;
-        vec3 foreground = canopy * mix(vec3(.82,.91,1.05), vec3(.047,.056,.17),blend);
-        float fringe = clamp((canopy.g - .12) * .13,-.012,.038);
-        downtown = mix(foreground, downtown, smoothstep(.014,.086,center.y-fringe));
-        suburbs = mix(foreground, suburbs, smoothstep(.014,.086,hills.y-fringe));
+        // Continue into the residential treetops below the apartment. Use
+        // the supplied panoramas instead of an unavailable ground image.
+        vec2 nearby = cylinder(ray, 180.);
+        vec3 foreground = district(vec2(clamp(side, .01, .99),
+          .025 + .085 * exp(min(0., nearby.y + .3))));
+        downtown = mix(foreground, downtown, smoothstep(.014,.086,center.y));
+        suburbs = mix(foreground, suburbs, smoothstep(.014,.086,hills.y));
         vec3 color = mix(suburbs, downtown, core);
         color *= mix(1.48,1.15,blend);
         color += mix(vec3(.014,.019,.024),vec3(.001,.002,.006),blend);

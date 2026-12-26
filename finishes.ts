@@ -8,21 +8,41 @@ export function finishes(invalidate: () => void) {
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
     map.wrapS = map.wrapT = T.MirroredRepeatWrapping
-    return new T.MeshStandardMaterial({ map, roughness, bumpMap: map, bumpScale })
+    return new T.MeshStandardMaterial({
+      map,
+      roughness,
+      bumpMap: map,
+      bumpScale,
+    })
   }
-  const walnut = surface('walnut', 0.36, 0.18)
-  const leather = surface('leather', 0.47, 0.32)
+  const grain = loader.load('/room/walnut.webp', invalidate)
+  grain.anisotropy = 4
+  grain.wrapS = grain.wrapT = T.MirroredRepeatWrapping
   const plaster = surface('plaster', 0.94, 0.25)
   const linen = surface('linen', 0.88, 0.21)
-  const carpet = surface('rug', 0.97, 0.13)
+  // Pale oak keeps the grain as relief, without the dark walnut pigment.
+  const oak = new T.MeshStandardMaterial({
+    color: '#d8c5a5',
+    roughness: 0.72,
+    bumpMap: grain,
+    bumpScale: 0.006,
+  })
+  const textile = linen.clone()
+  textile.color.set('#e2e2da')
+  textile.bumpScale = 0.012
+  const flatweave = linen.clone()
+  flatweave.color.set('#b7bcb8')
+  flatweave.bumpScale = 0.008
+  flatweave.map = linen.map!.clone()
+  flatweave.map.repeat.set(8, 5)
   const variations = rand(515)
 
   // Sample a different strip of the veneer on each board. Orient the long
   // grain along the stile or rail and keep the pores to scale on narrow edges.
   function dressBox(g: T.BoxGeometry, m: T.Material, w: number, h: number, d: number) {
     if (!(m instanceof T.MeshStandardMaterial)) return
-    const wood = m.map === walnut.map
-    const scale = wood ? 1.42 : m.map === leather.map ? 0.64 : m.map === plaster.map ? 2.25 : 0
+    const wood = m.bumpMap === grain
+    const scale = wood ? 1.42 : m.map === linen.map ? 0.64 : m.bumpMap === plaster.bumpMap ? 2.25 : 0
     if (!scale) return
     const uv = g.attributes.uv
     const x = variations(),
@@ -35,7 +55,7 @@ export function finishes(invalidate: () => void) {
       uv.setXY(i, x + (vertical ? v : u), y + (vertical ? u : v))
     }
   }
-  return { walnut, leather, plaster, linen, carpet, dressBox }
+  return { oak, textile, flatweave, plaster, linen, dressBox }
 }
 
 // One continuous mesh with independent UVs per plank, paired with the floor
@@ -54,7 +74,7 @@ export function floorboards() {
       const end = Math.min(4, x + (x === -4 ? 0.4 : 1.41) + 1.11 * r())
       const u = r(),
         v = r(),
-        tint = 0.83 + r() * 0.47
+        tint = 0.94 + r() * 0.09
       function quad(a: number, b: number, c: number, d: number, y0: number, y1: number) {
         for (const k of [0, 1, 2, 2, 1, 3]) {
           const px = k & 2 ? b : a,
